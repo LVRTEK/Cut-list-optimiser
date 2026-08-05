@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cutting List Optimiser</title>
+<style>
+  :root {
+    --slate-50:#f8fafc; --slate-100:#f1f5f9; --slate-200:#e2e8f0; --slate-300:#cbd5e1;
+    --slate-400:#94a3b8; --slate-500:#64748b; --slate-600:#475569; --slate-700:#334155;
+    --slate-800:#1e293b; --slate-900:#0f172a;
+    --orange-400:#fb923c; --orange-600:#ea580c;
+    --teal-700:#0f766e; --teal-900:#134e4a;
+    --red-50:#fef2f2; --red-200:#fecaca; --red-500:#ef4444; --red-800:#991b1b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin:0; background:var(--slate-100); color:var(--slate-900);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+  .wrap { max-width: 1100px; margin:0 auto; padding: 32px 16px 40px; }
+  .app-header { margin-bottom: 28px; }
+  .eyebrow { display:flex; align-items:center; gap:8px; font-size:11px; font-weight:600; letter-spacing:.2em;
+             text-transform:uppercase; color:var(--orange-600); margin-bottom:8px; }
+  h1 { font-size: 30px; font-weight:800; letter-spacing:-0.02em; margin:0; }
+  .subtitle { margin-top:8px; font-size:14px; color:var(--slate-600); max-width:680px; line-height:1.5; }
+
+  .grid { display:grid; grid-template-columns: 1fr; gap:24px; }
+  @media (min-width:1024px){ .grid { grid-template-columns: 420px 1fr; } }
+  .left-col { display:flex; flex-direction:column; gap:20px; min-width:0; }
+
+  .panel { background:#fff; border:1px solid var(--slate-200); border-radius:6px; padding:20px; }
+  .panel-title { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:var(--slate-500); margin:0 0 12px; }
+  .panel-subtitle { font-size:11px; color:var(--slate-400); margin:-10px 0 12px; }
+
+  .row { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  input[type=number], input[type=text], select {
+    border:1px solid var(--slate-300); border-radius:4px; padding:6px 8px;
+    font-size:14px; color:var(--slate-800); font-family:inherit; background:#fff; width:100%;
+  }
+  select { -webkit-appearance:none; appearance:none; }
+  input[type=number]:focus, input[type=text]:focus, select:focus {
+    outline:none; border-color:var(--orange-400); box-shadow:0 0 0 2px rgba(251,146,60,.35);
+  }
+  .flex1 { flex:1 1 auto; min-width:0; }
+  .w-28 { flex:0 0 90px; }
+  .w-24 { flex:0 0 80px; }
+  .w-20 { flex:0 0 64px; }
+
+  .icon-btn { background:none; border:none; cursor:pointer; padding:6px; color:var(--slate-400); display:flex; flex:0 0 auto; }
+  .icon-btn:hover { color:#dc2626; }
+  .add-btn { margin-top:4px; display:inline-flex; align-items:center; gap:4px; background:none; border:none;
+             cursor:pointer; color:var(--teal-700); font-size:14px; font-weight:500; padding:0; }
+  .add-btn:hover { color:var(--teal-900); }
+  .link-btn { background:none; border:none; cursor:pointer; padding:0; color:var(--slate-500);
+              font-size:12px; text-decoration:underline; }
+  .link-btn:hover { color:var(--slate-800); }
+
+  .kerf-row { display:flex; align-items:center; gap:8px; }
+  .kerf-help { margin-top:8px; font-size:12px; color:var(--slate-500); }
+
+  /* Material section cards */
+  .material-card { border:1px solid var(--slate-200); border-radius:6px; padding:16px; background:#fff; margin-bottom:16px; }
+  .material-card:last-child { margin-bottom:0; }
+  .material-card-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .material-card-eyebrow { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--slate-400); }
+  .mode-toggle { display:flex; gap:0; border:1px solid var(--slate-300); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .mode-toggle button { flex:1; border:none; background:#fff; padding:6px 8px; font-size:12px; font-weight:600;
+                         color:var(--slate-500); cursor:pointer; }
+  .mode-toggle button.active { background:var(--slate-800); color:#fff; }
+  .select-row { display:flex; gap:8px; margin-bottom:10px; }
+  .kg-badge { display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--teal-700);
+              background:#f0fdfa; border:1px solid #99f6e4; border-radius:4px; padding:3px 8px; margin-bottom:10px; }
+  .length-pills { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .length-pill { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-family:inherit;
+                 border:1px solid var(--slate-300); border-radius:999px; padding:3px 9px; cursor:pointer;
+                 user-select:none; color:var(--slate-600); background:#fff; }
+  .length-pill input { margin:0; }
+  .length-pill.checked { background:var(--slate-800); color:#fff; border-color:var(--slate-800); }
+  .sub-block-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em;
+                      color:var(--slate-400); margin:14px 0 8px; }
+  .remove-section-btn { background:none; border:none; cursor:pointer; color:var(--slate-400); padding:4px; display:flex; }
+  .remove-section-btn:hover { color:#dc2626; }
+
+  .empty-state { min-height:160px; display:flex; align-items:center; justify-content:center; background:#fff;
+                 border:1px dashed var(--slate-300); border-radius:6px; padding:32px; text-align:center;
+                 font-size:14px; color:var(--slate-400); }
+  .error-box { background:var(--red-50); border:1px solid var(--red-200); border-radius:6px; padding:16px;
+               display:flex; gap:12px; font-size:13px; color:var(--red-800); }
+  .error-box svg { flex-shrink:0; color:var(--red-500); }
+  .error-box p { margin:0 0 4px; }
+
+  .job-summary { background:var(--slate-900); color:#fff; border-radius:6px; padding:20px; margin-bottom:20px; }
+  .job-summary-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:#94a3b8; margin-bottom:10px; }
+  .job-summary-grid { display:grid; grid-template-columns: repeat(2,1fr); gap:16px; }
+  @media (min-width:480px){ .job-summary-grid { grid-template-columns: repeat(3,1fr); } }
+  .job-stat-label { font-size:10px; text-transform:uppercase; letter-spacing:.05em; color:#94a3b8; }
+  .job-stat-value { font-size:20px; font-weight:800; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .job-stat-sub { font-size:11px; color:#cbd5e1; }
+
+  .section-result { background:#fff; border:1px solid var(--slate-200); border-radius:6px; padding:18px; margin-bottom:18px; }
+  .section-result:last-child { margin-bottom:0; }
+  .section-result-title { font-size:14px; font-weight:700; color:var(--slate-800); margin:0 0 12px; }
+  .results-stack { display:flex; flex-direction:column; gap:14px; }
+  .buy-line { display:flex; align-items:baseline; gap:8px; margin-bottom:6px; }
+  .buy-count { font-size:22px; font-weight:800; color:var(--orange-600); }
+  .buy-label { font-size:14px; color:var(--slate-700); }
+
+  .stat-grid { margin-top:12px; padding-top:12px; border-top:1px solid var(--slate-100);
+               display:grid; grid-template-columns: repeat(2,1fr); gap:14px; }
+  @media (min-width:420px){ .stat-grid { grid-template-columns: repeat(4,1fr); } }
+  .stat-label { font-size:10px; text-transform:uppercase; letter-spacing:.05em; color:var(--slate-400); }
+  .stat-value { font-weight:600; color:var(--slate-800); }
+  .stat-sub { color:var(--slate-400); font-size:12px; }
+
+  .legend { display:flex; flex-wrap:wrap; gap:12px; margin:14px 0; }
+  .legend-item { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--slate-600); }
+  .swatch { width:12px; height:12px; border-radius:2px; display:inline-block; }
+
+  .bar-block { margin-bottom:10px; }
+  .bar-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px; font-size:12px; }
+  .bar-head .label { color:var(--slate-500); }
+  .bar-head .sub { color:var(--slate-400); }
+  .bar-strip { display:flex; height:32px; border-radius:3px; overflow:hidden; border:1px solid var(--slate-300); background:var(--slate-50); }
+  .piece-seg { display:flex; align-items:center; justify-content:center; font-size:10px; color:#fff; overflow:hidden; padding:0 2px; white-space:nowrap; }
+  .offcut-seg { background-image: repeating-linear-gradient(45deg, #cbd5e1, #cbd5e1 4px, #e2e8f0 4px, #e2e8f0 8px); }
+
+  .app-footer { margin-top:32px; font-size:12px; color:var(--slate-400); max-width:680px; line-height:1.5; }
+
+  .job-name-row { margin-top:16px; display:flex; align-items:center; gap:10px; max-width:480px; }
+  .job-name-row label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--slate-500); flex:0 0 auto; }
+  .job-name-row input { font-size:15px; font-weight:600; padding:8px 10px; }
+
+  .tabs { display:flex; gap:4px; margin:22px 0 20px; border-bottom:1px solid var(--slate-200); }
+  .tab-btn { background:none; border:none; cursor:pointer; padding:10px 4px; margin-right:20px; font-size:14px;
+             font-weight:600; color:var(--slate-400); border-bottom:2px solid transparent; }
+  .tab-btn.active { color:var(--slate-900); border-bottom-color:var(--orange-600); }
+  .tab-btn:hover { color:var(--slate-700); }
+
+  .small-btn { display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--slate-300);
+               border-radius:4px; padding:6px 12px; font-size:13px; font-weight:600; color:var(--slate-700);
+               cursor:pointer; }
+  .small-btn:hover { border-color:var(--slate-400); background:var(--slate-50); }
+  .small-btn.danger { color:#dc2626; border-color:#fecaca; }
+  .small-btn.danger:hover { background:#fef2f2; }
+
+  .catalog-grid { display:grid; grid-template-columns: 1fr; gap:20px; }
+  @media (min-width:860px){ .catalog-grid { grid-template-columns: 260px 1fr; } }
+  .catalog-sidebar { padding:14px; max-height:640px; overflow-y:auto; }
+  .cat-list-item { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%;
+                    background:none; border:none; text-align:left; padding:8px 10px; border-radius:4px;
+                    font-size:13px; color:var(--slate-600); cursor:pointer; }
+  .cat-list-item:hover { background:var(--slate-100); }
+  .cat-list-item.active { background:var(--slate-800); color:#fff; }
+  .cat-list-item .count { font-size:11px; color:var(--slate-400); }
+  .cat-list-item.active .count { color:#94a3b8; }
+
+  .catalog-items-head { display:flex; align-items:center; gap:10px; margin-bottom:6px; flex-wrap:wrap; }
+  .catalog-items-head input[type=text].cat-rename { font-size:16px; font-weight:700; flex:1 1 220px; border:1px solid transparent; padding:6px 8px; }
+  .catalog-items-head input[type=text].cat-rename:hover { border-color:var(--slate-300); }
+  .catalog-meta-row { font-size:12px; color:var(--slate-400); margin-bottom:14px; }
+  .item-filter-row { margin-bottom:12px; }
+  .item-table-head { display:flex; gap:8px; font-size:11px; font-weight:700; text-transform:uppercase;
+                      letter-spacing:.05em; color:var(--slate-400); padding:0 0 6px; border-bottom:1px solid var(--slate-100); margin-bottom:6px; }
+  .item-table-head .col-name { flex:1 1 auto; }
+  .item-table-head .col-kg { flex:0 0 90px; }
+  .item-table-head .col-len { flex:1 1 200px; }
+  .item-table-head .col-btn { flex:0 0 28px; }
+  .item-row input { font-size:13px; padding:5px 7px; }
+  .item-row .col-name { flex:1 1 auto; }
+  .item-row .col-kg { flex:0 0 90px; }
+  .item-row .col-len { flex:1 1 200px; }
+  .catalog-items-scroll { max-height:560px; overflow-y:auto; padding-right:4px; }</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="app-header">
+    <div class="eyebrow">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><line x1="20" y1="4" x2="8.12" y2="15.88"></line><line x1="14.47" y1="14.48" x2="20" y2="20"></line><line x1="8.12" y1="8.12" x2="12" y2="12"></line></svg>
+      Steel · Linear Stock
+    </div>
+    <h1>Cutting List Optimiser</h1>
+    <p class="subtitle">Pick a material from the catalogue (or enter a custom one), list what you need to cut, and get a buy list, total weight, and a bar-by-bar cutting plan. Add more materials below for jobs that mix profiles.</p>
+    <div class="job-name-row">
+      <label for="jobNameInput">Job name</label>
+      <input type="text" id="jobNameInput" class="flex1" placeholder="e.g. 123 Smith St — carport">
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" type="button" id="tabCalculatorBtn" data-tab="calculator">Calculator</button>
+    <button class="tab-btn" type="button" id="tabCatalogBtn" data-tab="catalog">Steel catalogue</button>
+  </div>
+
+  <div id="calculatorView">
+    <div class="grid">
+      <div class="left-col">
+        <div class="panel">
+          <h2 class="panel-title">Saw kerf</h2>
+          <p class="panel-subtitle">Material lost to the blade, per cut</p>
+          <div class="kerf-row">
+            <input type="number" class="mono w-24" id="kerfInput" min="0" step="0.5" value="3">
+            <span style="font-size:14px;color:var(--slate-500)">mm</span>
+          </div>
+          <p class="kerf-help">Typical: 2–3mm for a cold saw or bandsaw, 4–6mm for an abrasive chop saw.</p>
+        </div>
+
+        <div id="sectionsContainer"></div>
+
+        <button class="add-btn" id="addSectionBtn" type="button" style="margin-top:-4px;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          Add another material
+        </button>
+      </div>
+
+      <div id="resultsPanel"></div>
+    </div>
+  </div>
+  <div id="catalogView" style="display:none;">
+    <div class="panel" style="margin-bottom:20px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap;">
+        <p style="font-size:13px; color:var(--slate-600); margin:0; max-width:560px; line-height:1.5;">
+          This is the same catalogue powering the dropdowns in the calculator. Edit any name, weight, or length directly — changes apply immediately. Export a copy before closing this page, or your edits won't be there next time you open it.
+        </p>
+        <div style="display:flex; gap:8px; flex:0 0 auto;">
+          <button class="small-btn" id="exportCatalogBtn" type="button">Export catalogue</button>
+          <label class="small-btn" style="cursor:pointer; margin:0;">
+            Import catalogue
+            <input type="file" id="importCatalogInput" accept=".json" style="display:none;">
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="catalog-grid">
+      <div class="panel catalog-sidebar">
+        <h2 class="panel-title">Categories</h2>
+        <div id="categoryListEl"></div>
+        <button class="add-btn" id="addCategoryBtn" type="button" style="margin-top:8px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          Add category
+        </button>
+      </div>
+      <div class="panel" id="catalogItemsPanel"></div>
+    </div>
+  </div>
+
+  <footer class="app-footer">Assumes one kerf-width cut per piece, the standard allowance for squaring and separating each cut. Stock lengths and weights for catalogue items come from the Territory Steel catalogue; weight is mass per metre × total length bought, so it does not include the (typically 2.5%) rolling tolerance some price books add. Everything here is calculated locally in your browser — nothing is sent anywhere.</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var TRASH_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>';
+  var ALERT_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+
+  /* ---------------- Steel catalogue (Territory Steel) ---------------- */
+  var CATALOG = {"Flat Bar": [{"name": "10 X 3 Flat Bar", "kgPerM": 0.236, "lengths": [4]}, {"name": "13 X 3 Flat Bar", "kgPerM": 0.307, "lengths": [4]}, {"name": "13 X 5 Flat Bar", "kgPerM": 0.511, "lengths": [4]}, {"name": "13 X 6 Flat Bar", "kgPerM": 0.613, "lengths": [4]}, {"name": "16 X 3 Flat Bar", "kgPerM": 0.388, "lengths": [4]}, {"name": "16 X 5 Flat Bar", "kgPerM": 0.628, "lengths": [4]}, {"name": "16 X 6 Flat Bar", "kgPerM": 0.754, "lengths": [4]}, {"name": "16 X 8 Flat Bar", "kgPerM": 1.01, "lengths": [6]}, {"name": "20 X 3 Flat Bar", "kgPerM": 0.471, "lengths": [6]}, {"name": "20 X 5 Flat Bar", "kgPerM": 0.785, "lengths": [6]}, {"name": "20 X 6 Flat Bar", "kgPerM": 0.942, "lengths": [6]}, {"name": "20 X 10 Flat Bar", "kgPerM": 1.57, "lengths": [6]}, {"name": "25 X 3 Flat Bar", "kgPerM": 0.589, "lengths": [6]}, {"name": "25 X 5 Flat Bar", "kgPerM": 0.982, "lengths": [6]}, {"name": "25 X 6 Flat Bar", "kgPerM": 1.18, "lengths": [6]}, {"name": "25 X 8 Flat Bar", "kgPerM": 1.57, "lengths": [6]}, {"name": "25 X 10 Flat Bar", "kgPerM": 1.97, "lengths": [6]}, {"name": "25 X 12 Flat Bar", "kgPerM": 2.36, "lengths": [6]}, {"name": "32 X 3 Flat Bar", "kgPerM": 0.754, "lengths": [6]}, {"name": "32 X 5 Flat Bar", "kgPerM": 1.26, "lengths": [6]}, {"name": "32 X 6 Flat Bar", "kgPerM": 1.51, "lengths": [6]}, {"name": "32 X 8 Flat Bar", "kgPerM": 2.01, "lengths": [6]}, {"name": "32 X 10 Flat Bar", "kgPerM": 2.52, "lengths": [6]}, {"name": "32 X 12 Flat Bar", "kgPerM": 3.02, "lengths": [6]}, {"name": "40 X 3 Flat Bar", "kgPerM": 0.942, "lengths": [6]}, {"name": "40 X 5 Flat Bar", "kgPerM": 1.57, "lengths": [6]}, {"name": "40 X 6 Flat Bar", "kgPerM": 1.89, "lengths": [6]}, {"name": "40 X 8 Flat Bar", "kgPerM": 2.52, "lengths": [6]}, {"name": "40 X 10 Flat Bar", "kgPerM": 3.14, "lengths": [6]}, {"name": "40 X 12 Flat Bar", "kgPerM": 3.77, "lengths": [6]}, {"name": "40 X 16 Flat Bar", "kgPerM": 5.03, "lengths": [6]}, {"name": "50 X 3 Flat Bar", "kgPerM": 1.18, "lengths": [6]}, {"name": "50 X 5 Flat Bar", "kgPerM": 1.97, "lengths": [6]}, {"name": "50 X 6 Flat Bar", "kgPerM": 2.36, "lengths": [6]}, {"name": "50 X 8 Flat Bar", "kgPerM": 3.14, "lengths": [6]}, {"name": "50 X 10 Flat Bar", "kgPerM": 3.93, "lengths": [6]}, {"name": "50 X 12 Flat Bar", "kgPerM": 4.71, "lengths": [6]}, {"name": "50 X 16 Flat Bar", "kgPerM": 6.28, "lengths": [6]}, {"name": "50 X 20 Flat Bar", "kgPerM": 7.85, "lengths": [6]}, {"name": "50 X 25 Flat Bar", "kgPerM": 9.82, "lengths": [6]}, {"name": "65 X 3 Flat Bar", "kgPerM": 1.54, "lengths": [6]}, {"name": "65 X 5 Flat Bar", "kgPerM": 2.56, "lengths": [6]}, {"name": "65 X 6 Flat Bar", "kgPerM": 3.07, "lengths": [6]}, {"name": "65 X 8 Flat Bar", "kgPerM": 4.09, "lengths": [6]}, {"name": "65 X 10 Flat Bar", "kgPerM": 5.11, "lengths": [6]}, {"name": "65 X 12 Flat Bar", "kgPerM": 6.13, "lengths": [6]}, {"name": "65 X 16 Flat Bar", "kgPerM": 8.17, "lengths": [6]}, {"name": "65 X 20 Flat Bar", "kgPerM": 10.21, "lengths": [6]}, {"name": "75 X 5 Flat Bar", "kgPerM": 2.95, "lengths": [6]}, {"name": "75 X 6 Flat Bar", "kgPerM": 3.54, "lengths": [6]}, {"name": "75 X 8 Flat Bar", "kgPerM": 4.71, "lengths": [6]}, {"name": "75 X 10 Flat Bar", "kgPerM": 5.89, "lengths": [6]}, {"name": "75 X 12 Flat Bar", "kgPerM": 7.07, "lengths": [6]}, {"name": "75 X 16 Flat Bar", "kgPerM": 9.42, "lengths": [6]}, {"name": "75 X 20 Flat Bar", "kgPerM": 11.78, "lengths": [6]}, {"name": "75 X 25 Flat Bar", "kgPerM": 14.72, "lengths": [6]}, {"name": "90 X 6 Flat Bar", "kgPerM": 4.24, "lengths": [6]}, {"name": "90 X 8 Flat Bar", "kgPerM": 5.66, "lengths": [6]}, {"name": "90 X 10 Flat Bar", "kgPerM": 7.07, "lengths": [6]}, {"name": "90 X 12 Flat Bar", "kgPerM": 8.48, "lengths": [6]}, {"name": "100 X 5 Flat Bar", "kgPerM": 3.93, "lengths": [6]}, {"name": "100 X 6 Flat Bar", "kgPerM": 4.71, "lengths": [6]}, {"name": "100 X 8 Flat Bar", "kgPerM": 6.28, "lengths": [6]}, {"name": "100 X 10 Flat Bar", "kgPerM": 7.85, "lengths": [6]}, {"name": "100 X 12 Flat Bar", "kgPerM": 9.42, "lengths": [6]}, {"name": "100 X 16 Flat Bar", "kgPerM": 12.56, "lengths": [6]}, {"name": "100 X 20 Flat Bar", "kgPerM": 15.7, "lengths": [6]}, {"name": "100 X 25 Flat Bar", "kgPerM": 19.63, "lengths": [6]}, {"name": "100 X 50 Flat Bar", "kgPerM": 39.25, "lengths": [6]}, {"name": "110 X 6 Flat Bar", "kgPerM": 5.19, "lengths": [6]}, {"name": "110 X 8 Flat Bar", "kgPerM": 6.91, "lengths": [6]}, {"name": "110 X 10 Flat Bar", "kgPerM": 8.64, "lengths": [6]}, {"name": "110 X 12 Flat Bar", "kgPerM": 10.37, "lengths": [6]}, {"name": "130 X 5 Flat Bar", "kgPerM": 5.11, "lengths": [6]}, {"name": "130 X 6 Flat Bar", "kgPerM": 6.13, "lengths": [6]}, {"name": "130 X 8 Flat Bar", "kgPerM": 8.17, "lengths": [6]}, {"name": "130 X 10 Flat Bar", "kgPerM": 10.21, "lengths": [6]}, {"name": "130 X 12 Flat Bar", "kgPerM": 12.25, "lengths": [6]}, {"name": "130 X 16 Flat Bar", "kgPerM": 16.33, "lengths": [6]}, {"name": "130 X 20 Flat Bar", "kgPerM": 20.41, "lengths": [6]}, {"name": "130 X 25 Flat Bar", "kgPerM": 25.52, "lengths": [6]}, {"name": "150 X 5 Flat Bar", "kgPerM": 5.89, "lengths": [6]}, {"name": "150 X 6 Flat Bar", "kgPerM": 7.07, "lengths": [6]}, {"name": "150 X 8 Flat Bar", "kgPerM": 9.42, "lengths": [6]}, {"name": "150 X 10 Flat Bar", "kgPerM": 11.78, "lengths": [6]}, {"name": "150 X 12 Flat Bar", "kgPerM": 14.13, "lengths": [6]}, {"name": "150 X 16 Flat Bar", "kgPerM": 18.84, "lengths": [6]}, {"name": "150 X 20 Flat Bar", "kgPerM": 23.55, "lengths": [6]}, {"name": "150 X 25 Flat Bar", "kgPerM": 29.44, "lengths": [6]}, {"name": "150 X 50 Flat Bar", "kgPerM": 58.88, "lengths": [6]}, {"name": "180 X 6 Flat Bar", "kgPerM": 8.48, "lengths": [6]}, {"name": "180 X 10 Flat Bar", "kgPerM": 14.13, "lengths": [6]}, {"name": "180 X 12 Flat Bar", "kgPerM": 16.96, "lengths": [6]}, {"name": "180 X 16 Flat Bar", "kgPerM": 22.61, "lengths": [6]}, {"name": "180 X 20 Flat Bar", "kgPerM": 28.26, "lengths": [6]}, {"name": "200 X 6 Flat Bar", "kgPerM": 9.42, "lengths": [6]}, {"name": "200 X 8 Flat Bar", "kgPerM": 12.56, "lengths": [6]}, {"name": "200 X 10 Flat Bar", "kgPerM": 15.7, "lengths": [6]}, {"name": "200 X 12 Flat Bar", "kgPerM": 18.84, "lengths": [6]}, {"name": "200 X 16 Flat Bar", "kgPerM": 25.12, "lengths": [6]}, {"name": "200 X 20 Flat Bar", "kgPerM": 31.4, "lengths": [6]}, {"name": "200 X 25 Flat Bar", "kgPerM": 39.25, "lengths": [6]}, {"name": "250 X 6 Flat Bar", "kgPerM": 11.78, "lengths": [6]}, {"name": "250 X 8 Flat Bar", "kgPerM": 15.7, "lengths": [6]}, {"name": "250 X 10 Flat Bar", "kgPerM": 19.63, "lengths": [6]}, {"name": "250 X 12 Flat Bar", "kgPerM": 23.55, "lengths": [6]}, {"name": "250 X 16 Flat Bar", "kgPerM": 31.4, "lengths": [6]}, {"name": "250 X 20 Flat Bar", "kgPerM": 39.25, "lengths": [6]}, {"name": "250 X 25 Flat Bar", "kgPerM": 49.07, "lengths": [6]}, {"name": "300 X 6 Flat Bar", "kgPerM": 14.13, "lengths": [6]}, {"name": "300 X 8 Flat Bar", "kgPerM": 18.84, "lengths": [6]}, {"name": "300 X 10 Flat Bar", "kgPerM": 23.55, "lengths": [6]}, {"name": "300 X 12 Flat Bar", "kgPerM": 28.26, "lengths": [6]}, {"name": "300 X 16 Flat Bar", "kgPerM": 37.68, "lengths": [6]}, {"name": "300 X 20 Flat Bar", "kgPerM": 47.1, "lengths": [6]}, {"name": "300 X 25 Flat Bar", "kgPerM": 58.88, "lengths": [6]}], "Round Bar": [{"name": "6mm Round Bar", "kgPerM": 0.222, "lengths": [6]}, {"name": "8mm Round Bar", "kgPerM": 0.395, "lengths": [6]}, {"name": "10mm Round Bar", "kgPerM": 0.617, "lengths": [6]}, {"name": "12mm Round Bar", "kgPerM": 0.888, "lengths": [6]}, {"name": "14mm Round Bar", "kgPerM": 1.21, "lengths": [6]}, {"name": "16mm Round Bar", "kgPerM": 1.58, "lengths": [6]}, {"name": "18mm Round Bar", "kgPerM": 2.0, "lengths": [6]}, {"name": "20mm Round Bar", "kgPerM": 2.47, "lengths": [6]}, {"name": "22mm Round Bar", "kgPerM": 2.99, "lengths": [6]}, {"name": "24mm Round Bar", "kgPerM": 3.56, "lengths": [6]}, {"name": "27mm Round Bar", "kgPerM": 4.5, "lengths": [6]}, {"name": "30mm Round Bar", "kgPerM": 5.55, "lengths": [6]}, {"name": "33mm Round Bar", "kgPerM": 6.72, "lengths": [6]}, {"name": "36mm Round Bar", "kgPerM": 8.0, "lengths": [6]}, {"name": "39mm Round Bar", "kgPerM": 9.38, "lengths": [6]}, {"name": "42mm Round Bar", "kgPerM": 10.88, "lengths": [6]}, {"name": "45mm Round Bar", "kgPerM": 12.49, "lengths": [6]}, {"name": "48mm Round Bar", "kgPerM": 14.21, "lengths": [6]}, {"name": "50mm Round Bar", "kgPerM": 15.42, "lengths": [6]}, {"name": "56mm Round Bar", "kgPerM": 19.34, "lengths": [6]}, {"name": "60mm Round Bar", "kgPerM": 22.2, "lengths": [6]}, {"name": "65mm Round Bar", "kgPerM": 26.05, "lengths": [6]}, {"name": "75mm Round Bar", "kgPerM": 34.67, "lengths": [6]}, {"name": "80mm Round Bar", "kgPerM": 39.46, "lengths": [6]}, {"name": "90mm Round Bar", "kgPerM": 49.94, "lengths": [6]}, {"name": "100mm Round Bar", "kgPerM": 61.66, "lengths": [6]}], "Square Bar": [{"name": "10mm Square Bar", "kgPerM": 0.785, "lengths": [6]}, {"name": "12mm Square Bar", "kgPerM": 1.14, "lengths": [6]}, {"name": "16mm Square Bar", "kgPerM": 2.01, "lengths": [6]}, {"name": "20mm Square Bar", "kgPerM": 3.14, "lengths": [6]}, {"name": "25mm Square Bar", "kgPerM": 4.91, "lengths": [6]}, {"name": "50mm Square Bar", "kgPerM": 19.63, "lengths": [6.7]}], "Deformed Bar": [{"name": "Y12 Bar", "kgPerM": 0.89, "lengths": [6]}, {"name": "Y16 Bar", "kgPerM": 1.58, "lengths": [6]}, {"name": "Y20 Bar", "kgPerM": 2.47, "lengths": [12]}, {"name": "Y24 Bar", "kgPerM": 3.56, "lengths": [12]}, {"name": "Y28 Bar", "kgPerM": 4.84, "lengths": [12]}, {"name": "Y36 Bar", "kgPerM": 6.32, "lengths": [12]}], "Angle - Merchant": [{"name": "20 X 20 X 3 Angle", "kgPerM": 0.87, "lengths": [6]}, {"name": "25 X 25 X 3 Angle", "kgPerM": 1.12, "lengths": [6, 7.5, 9, 12]}, {"name": "25 X 25 X 5 Angle", "kgPerM": 1.65, "lengths": [6, 7.5, 9, 12]}, {"name": "25 X 25 X 6 Angle", "kgPerM": 2.08, "lengths": [6, 7.5, 9, 12]}, {"name": "30 X 30 X 3 Angle", "kgPerM": 1.35, "lengths": [6, 7.5, 9, 12]}, {"name": "30 X 30 X 5 Angle", "kgPerM": 2.01, "lengths": [6, 7.5, 9, 12]}, {"name": "30 X 30 X 6 Angle", "kgPerM": 2.56, "lengths": [6, 7.5, 9, 12]}, {"name": "40 X 40 X 3 Angle", "kgPerM": 1.83, "lengths": [6, 7.5, 9, 12]}, {"name": "40 X 40 X 5 Angle", "kgPerM": 2.73, "lengths": [6, 7.5, 9, 12]}, {"name": "40 X 40 X 6 Angle", "kgPerM": 3.5, "lengths": [6, 7.5, 9, 12]}, {"name": "45 X 45 X 3 Angle", "kgPerM": 2.06, "lengths": [6, 7.5, 9, 12]}, {"name": "45 X 45 X 5 Angle", "kgPerM": 3.1, "lengths": [6, 7.5, 9, 12]}, {"name": "45 X 45 X 6 Angle", "kgPerM": 3.97, "lengths": [6, 7.5, 9, 12]}, {"name": "50 X 50 X 3 Angle", "kgPerM": 2.31, "lengths": [6, 7.5, 9, 12]}, {"name": "50 X 50 X 5 Angle", "kgPerM": 3.48, "lengths": [6, 7.5, 9, 12]}, {"name": "50 X 50 X 6 Angle", "kgPerM": 4.46, "lengths": [6, 7.5, 9, 12]}, {"name": "50 X 50 X 8 Angle", "kgPerM": 5.68, "lengths": [9]}, {"name": "55 X 55 X 5 Angle", "kgPerM": 3.84, "lengths": [6, 7.5, 9, 12]}, {"name": "55 X 55 X 6 Angle", "kgPerM": 4.93, "lengths": [6, 7.5, 9, 12]}, {"name": "65 X 50 X 5 Angle", "kgPerM": 4.02, "lengths": [6, 7.5, 9, 12]}, {"name": "65 X 50 X 6 Angle", "kgPerM": 5.16, "lengths": [6, 7.5, 9, 12]}, {"name": "65 X 50 X 8 Angle", "kgPerM": 6.59, "lengths": [6, 7.5, 9, 12]}, {"name": "65 X 65 X 5 Angle", "kgPerM": 4.56, "lengths": [6, 7.5, 9, 12]}, {"name": "65 X 65 X 6 Angle", "kgPerM": 5.87, "lengths": [6, 7.5, 9, 12]}, {"name": "65 X 65 X 8 Angle", "kgPerM": 7.51, "lengths": [6, 7.5, 9, 12]}, {"name": "65 X 65 X 10 Angle", "kgPerM": 9.02, "lengths": [6, 7.5, 9, 12]}, {"name": "75 X 50 X 5 Angle", "kgPerM": 4.4, "lengths": [6, 7.5, 9, 12]}, {"name": "75 X 50 X 6 Angle", "kgPerM": 5.66, "lengths": [6, 7.5, 9, 12]}, {"name": "75 X 50 X 8 Angle", "kgPerM": 7.23, "lengths": [6, 7.5, 9, 12]}, {"name": "75 X 75 X 5 Angle", "kgPerM": 5.27, "lengths": [6, 7.5, 9, 12]}, {"name": "75 X 75 X 6 Angle", "kgPerM": 6.81, "lengths": [6, 7.5, 9, 12]}, {"name": "75 X 75 X 8 Angle", "kgPerM": 8.73, "lengths": [6, 7.5, 9, 12]}, {"name": "75 X 75 X 10 Angle", "kgPerM": 10.5, "lengths": [6, 7.5, 9, 12]}], "Angle - Light Structural": [{"name": "90 X 90 X 6 Angle", "kgPerM": 8.22, "lengths": [6, 7.5, 9, 12]}, {"name": "90 X 90 X 8 Angle", "kgPerM": 10.6, "lengths": [6, 7.5, 9, 12]}, {"name": "90 X 90 X 10 Angle", "kgPerM": 12.7, "lengths": [6, 7.5, 9, 12]}, {"name": "100 X 75 X 6 Angle", "kgPerM": 7.98, "lengths": [6, 7.5, 9, 12]}, {"name": "100 X 75 X 8 Angle", "kgPerM": 10.3, "lengths": [6, 7.5, 9, 12]}, {"name": "100 X 75 X 10 Angle", "kgPerM": 12.4, "lengths": [6, 7.5, 9, 12]}, {"name": "100 X 100 X 6 Angle", "kgPerM": 9.16, "lengths": [6, 7.5, 9, 12]}, {"name": "100 X 100 X 8 Angle", "kgPerM": 11.8, "lengths": [6, 7.5, 9, 12]}, {"name": "100 X 100 X 10 Angle", "kgPerM": 14.2, "lengths": [6, 7.5, 9, 12]}, {"name": "100 X 100 X 12 Angle", "kgPerM": 17.7, "lengths": [6, 7.5, 9, 12]}, {"name": "125 X 75 X 6 Angle", "kgPerM": 9.16, "lengths": [6, 7.5, 9, 12]}, {"name": "125 X 75 X 8 Angle", "kgPerM": 11.8, "lengths": [6, 7.5, 9, 12]}, {"name": "125 X 75 X 10 Angle", "kgPerM": 14.2, "lengths": [6, 7.5, 9, 12]}, {"name": "125 X 75 X 12 Angle", "kgPerM": 17.7, "lengths": [6, 7.5, 9, 12]}], "Angle - Structural": [{"name": "125 X 125 X 8 Angle", "kgPerM": 14.9, "lengths": [9, 10.5, 12, 15]}, {"name": "125 X 125 X 10 Angle", "kgPerM": 18, "lengths": [9, 10.5, 12, 15]}, {"name": "125 X 125 X 12 Angle", "kgPerM": 22.5, "lengths": [9, 10.5, 12, 15]}, {"name": "125 X 125 X 16 Angle", "kgPerM": 29.1, "lengths": [9, 10.5, 12, 15]}, {"name": "150 X 90 X 8 Angle", "kgPerM": 14.3, "lengths": [9, 10.5, 12, 15]}, {"name": "150 X 90 X 10 Angle", "kgPerM": 17.3, "lengths": [9, 10.5, 12, 15]}, {"name": "150 X 90 X 12 Angle", "kgPerM": 21.6, "lengths": [9, 10.5, 12, 15]}, {"name": "150 X 90 X 16 Angle", "kgPerM": 27.9, "lengths": [9, 10.5, 12, 15]}, {"name": "150 X 100 X 10 Angle", "kgPerM": 18, "lengths": [9, 10.5, 12, 15]}, {"name": "150 X 100 X 12 Angle", "kgPerM": 22.5, "lengths": [9, 10.5, 12, 15]}, {"name": "150 X 150 X 10 Angle", "kgPerM": 21.9, "lengths": [9, 10.5, 12, 15]}, {"name": "150 X 150 X 12 Angle", "kgPerM": 27.3, "lengths": [9, 10.5, 12, 15]}, {"name": "150 X 150 X 16 Angle", "kgPerM": 35.4, "lengths": [9, 10.5, 12, 15]}, {"name": "150 X 150 X 19 Angle", "kgPerM": 42.1, "lengths": [9, 10.5, 12, 15]}, {"name": "200 X 200 X 13 Angle", "kgPerM": 40, "lengths": [9, 10.5, 12, 15]}, {"name": "200 X 200 X 16 Angle", "kgPerM": 48.7, "lengths": [9, 10.5, 12, 15]}, {"name": "200 X 200 X 20 Angle", "kgPerM": 60.1, "lengths": [9, 10.5, 12, 15]}, {"name": "200 X 200 X 26 Angle", "kgPerM": 76.8, "lengths": [9, 10.5, 12, 15]}], "Universal Beam": [{"name": "150 UB 14", "kgPerM": 14, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "150 UB 18", "kgPerM": 18, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "180 UB 16", "kgPerM": 16.1, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "180 UB 18", "kgPerM": 18.1, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "180 UB 22", "kgPerM": 22.2, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "200 UB 18", "kgPerM": 18.2, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "200 UB 22", "kgPerM": 22.3, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "200 UB 25", "kgPerM": 25.4, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "200 UB 30", "kgPerM": 29.8, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "250 UB 25", "kgPerM": 25.7, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "250 UB 31", "kgPerM": 31.4, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "250 UB 37", "kgPerM": 37.3, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "310 UB 32", "kgPerM": 32, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "310 UB 40", "kgPerM": 40.4, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "310 UB 46", "kgPerM": 46.2, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "360 UB 45", "kgPerM": 44.7, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "360 UB 51", "kgPerM": 50.7, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "360 UB 57", "kgPerM": 56.7, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "410 UB 54", "kgPerM": 53.7, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "410 UB 60", "kgPerM": 59.7, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "460 UB 67", "kgPerM": 67.1, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "460 UB 75", "kgPerM": 74.6, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "460 UB 82", "kgPerM": 82.1, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "530 UB 82", "kgPerM": 82, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "530 UB 92", "kgPerM": 92.4, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "610 UB 101", "kgPerM": 101, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "610 UB 113", "kgPerM": 113, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "610 UB 125", "kgPerM": 125, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}], "Universal Column": [{"name": "100 UC 15", "kgPerM": 14.8, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "150 UC 23", "kgPerM": 23.4, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "150 UC 30", "kgPerM": 30, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "150 UC 37", "kgPerM": 37.2, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "200 UC 46", "kgPerM": 46.2, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "200 UC 52", "kgPerM": 52.2, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "200 UC 59", "kgPerM": 59.5, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "250 UC 73", "kgPerM": 72.9, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "250 UC 89", "kgPerM": 89.5, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "310 UC 97", "kgPerM": 96.8, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "310 UC 118", "kgPerM": 118, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "310 UC 137", "kgPerM": 137, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "310 UC 158", "kgPerM": 158, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}], "RHS - Painted": [{"name": "13 X 13 X 1.8 Ptd RHS", "kgPerM": 0.568, "lengths": [6.5]}, {"name": "15 X 15 X 1.8 Ptd RHS", "kgPerM": 0.681, "lengths": [6.5]}, {"name": "20 X 20 X 1.6 Ptd RHS", "kgPerM": 0.873, "lengths": [6.5]}, {"name": "20 X 20 X 2.0 Ptd RHS", "kgPerM": 1.05, "lengths": [6.5]}, {"name": "25 X 25 X 1.6 Ptd RHS", "kgPerM": 1.12, "lengths": [6.5]}, {"name": "25 X 25 X 2.0 Ptd RHS", "kgPerM": 1.36, "lengths": [6.5]}, {"name": "25 X 25 X 2.5 Ptd RHS", "kgPerM": 1.64, "lengths": [6.5]}, {"name": "25 X 25 X 3.0 Ptd RHS", "kgPerM": 1.89, "lengths": [6.5]}, {"name": "30 X 30 X 1.6 Ptd RHS", "kgPerM": 1.38, "lengths": [8]}, {"name": "30 X 30 X 2.0 Ptd RHS", "kgPerM": 1.68, "lengths": [8]}, {"name": "30 X 30 X 2.5 Ptd RHS", "kgPerM": 2.03, "lengths": [8]}, {"name": "30 X 30 X 3.0 Ptd RHS", "kgPerM": 2.36, "lengths": [8]}, {"name": "35 X 35 X 1.6 Ptd RHS", "kgPerM": 1.63, "lengths": [8]}, {"name": "35 X 35 X 2.0 Ptd RHS", "kgPerM": 1.99, "lengths": [8]}, {"name": "35 X 35 X 2.5 Ptd RHS", "kgPerM": 2.42, "lengths": [8]}, {"name": "35 X 35 X 3.0 Ptd RHS", "kgPerM": 2.83, "lengths": [8]}, {"name": "40 X 40 X 1.6 Ptd RHS", "kgPerM": 1.88, "lengths": [8]}, {"name": "40 X 40 X 2.0 Ptd RHS", "kgPerM": 2.31, "lengths": [8]}, {"name": "40 X 40 X 2.5 Ptd RHS", "kgPerM": 2.82, "lengths": [8]}, {"name": "40 X 40 X 3.0 Ptd RHS", "kgPerM": 3.3, "lengths": [8]}, {"name": "40 X 40 X 4.0 Ptd RHS", "kgPerM": 4.09, "lengths": [8]}, {"name": "50 X 20 X 1.6 Ptd RHS", "kgPerM": 1.63, "lengths": [8]}, {"name": "50 X 20 X 2.0 Ptd RHS", "kgPerM": 1.99, "lengths": [8]}, {"name": "50 X 20 X 2.5 Ptd RHS", "kgPerM": 2.25, "lengths": [8]}, {"name": "50 X 20 X 3.0 Ptd RHS", "kgPerM": 2.42, "lengths": [8]}, {"name": "50 X 25 X 1.6 Ptd RHS", "kgPerM": 1.75, "lengths": [8]}, {"name": "50 X 25 X 2.0 Ptd RHS", "kgPerM": 2.15, "lengths": [8]}, {"name": "50 X 25 X 2.5 Ptd RHS", "kgPerM": 2.62, "lengths": [8]}, {"name": "50 X 25 X 3.0 Ptd RHS", "kgPerM": 3.07, "lengths": [8]}, {"name": "50 X 50 X 1.6 Ptd RHS", "kgPerM": 2.38, "lengths": [8]}, {"name": "50 X 50 X 2.0 Ptd RHS", "kgPerM": 2.93, "lengths": [8]}, {"name": "50 X 50 X 2.5 Ptd RHS", "kgPerM": 3.6, "lengths": [8]}, {"name": "50 X 50 X 3.0 Ptd RHS", "kgPerM": 4.25, "lengths": [8]}, {"name": "50 X 50 X 4.0 Ptd RHS", "kgPerM": 5.35, "lengths": [8]}, {"name": "50 X 50 X 5.0 Ptd RHS", "kgPerM": 6.39, "lengths": [8]}, {"name": "50 X 50 X 6.0 Ptd RHS", "kgPerM": 7.79, "lengths": [8]}, {"name": "65 X 35 X 2.0 Ptd RHS", "kgPerM": 2.93, "lengths": [8]}, {"name": "65 X 35 X 2.5 Ptd RHS", "kgPerM": 3.6, "lengths": [8]}, {"name": "65 X 35 X 3.0 Ptd RHS", "kgPerM": 4.25, "lengths": [8]}, {"name": "65 X 35 X 4.0 Ptd RHS", "kgPerM": 5.45, "lengths": [8]}, {"name": "65 X 65 X 2.0 Ptd RHS", "kgPerM": 3.88, "lengths": [8]}, {"name": "65 X 65 X 2.5 Ptd RHS", "kgPerM": 4.78, "lengths": [8]}, {"name": "65 X 65 X 3.0 Ptd RHS", "kgPerM": 5.66, "lengths": [8]}, {"name": "65 X 65 X 4.0 Ptd RHS", "kgPerM": 7.23, "lengths": [8]}, {"name": "65 X 65 X 5.0 Ptd RHS", "kgPerM": 8.75, "lengths": [8]}, {"name": "65 X 65 X 6.0 Ptd RHS", "kgPerM": 10.1, "lengths": [8]}, {"name": "75 X 25 X 1.6 Ptd RHS", "kgPerM": 2.38, "lengths": [8]}, {"name": "75 X 25 X 2.0 Ptd RHS", "kgPerM": 2.93, "lengths": [8]}, {"name": "75 X 25 X 2.5 Ptd RHS", "kgPerM": 3.6, "lengths": [8]}, {"name": "75 X 50 X 2.0 Ptd RHS", "kgPerM": 3.72, "lengths": [8]}, {"name": "75 X 50 X 2.5 Ptd RHS", "kgPerM": 4.58, "lengths": [8]}, {"name": "75 X 50 X 3.0 Ptd RHS", "kgPerM": 5.42, "lengths": [8]}, {"name": "75 X 50 X 4.0 Ptd RHS", "kgPerM": 6.92, "lengths": [8]}, {"name": "75 X 50 X 5.0 Ptd RHS", "kgPerM": 8.35, "lengths": [8]}, {"name": "75 X 50 X 6.0 Ptd RHS", "kgPerM": 9.67, "lengths": [8]}, {"name": "75 X 75 X 2.5 Ptd RHS", "kgPerM": 5.56, "lengths": [8]}, {"name": "75 X 75 X 3.0 Ptd RHS", "kgPerM": 6.6, "lengths": [8]}, {"name": "75 X 75 X 3.5 Ptd RHS", "kgPerM": 7.53, "lengths": [8]}, {"name": "75 X 75 X 4.0 Ptd RHS", "kgPerM": 8.49, "lengths": [8, 9, 10, 12]}, {"name": "75 X 75 X 5.0 Ptd RHS", "kgPerM": 10.3, "lengths": [8]}, {"name": "75 X 75 X 6.0 Ptd RHS", "kgPerM": 12, "lengths": [8]}, {"name": "89 X 89 X 3.5 Ptd RHS", "kgPerM": 9.06, "lengths": [8]}, {"name": "89 X 89 X 5.0 Ptd RHS", "kgPerM": 12.5, "lengths": [8]}, {"name": "89 X 89 X 6.0 Ptd RHS", "kgPerM": 14.6, "lengths": [8]}, {"name": "100 X 50 X 2.0 Ptd RHS", "kgPerM": 4.5, "lengths": [8]}, {"name": "100 X 50 X 2.5 Ptd RHS", "kgPerM": 5.56, "lengths": [8]}, {"name": "100 X 50 X 3.0 Ptd RHS", "kgPerM": 6.6, "lengths": [8]}, {"name": "100 X 50 X 3.5 Ptd RHS", "kgPerM": 7.61, "lengths": [8]}, {"name": "100 X 50 X 4.0 Ptd RHS", "kgPerM": 8.49, "lengths": [8]}, {"name": "100 X 50 X 5.0 Ptd RHS", "kgPerM": 10.3, "lengths": [8]}, {"name": "100 X 50 X 6.0 Ptd RHS", "kgPerM": 12, "lengths": [8]}, {"name": "100 X 100 X 3.0 Ptd RHS", "kgPerM": 8.96, "lengths": [8, 9, 10, 12]}, {"name": "100 X 100 X 4.0 Ptd RHS", "kgPerM": 11.6, "lengths": [8, 9, 10, 12]}, {"name": "100 X 100 X 5.0 Ptd RHS", "kgPerM": 14.2, "lengths": [8, 9, 10, 12]}, {"name": "100 X 100 X 6.0 Ptd RHS", "kgPerM": 16.7, "lengths": [8, 9, 10, 12]}, {"name": "100 X 100 X 9.0 Ptd RHS", "kgPerM": 23.5, "lengths": [8, 9, 10, 12]}, {"name": "102 X 76 X 5.0 Ptd RHS", "kgPerM": 12.51, "lengths": [8, 9, 10, 12]}, {"name": "102 X 76 X 6.0 Ptd RHS", "kgPerM": 14.67, "lengths": [8, 9, 10, 12]}, {"name": "125 X 75 X 3.0 Ptd RHS", "kgPerM": 8.96, "lengths": [8, 9, 10, 12]}, {"name": "125 X 75 X 4.0 Ptd RHS", "kgPerM": 11.6, "lengths": [8, 9, 10, 12]}, {"name": "125 X 75 X 5.0 Ptd RHS", "kgPerM": 14.2, "lengths": [8, 9, 10, 12]}, {"name": "125 X 75 X 6.0 Ptd RHS", "kgPerM": 16.7, "lengths": [8, 9, 10, 12]}, {"name": "125 X 125 X 4.0 Ptd RHS", "kgPerM": 14.8, "lengths": [8, 9, 10, 12]}, {"name": "125 X 125 X 5.0 Ptd RHS", "kgPerM": 18.2, "lengths": [8, 9, 10, 12]}, {"name": "125 X 125 X 6.0 Ptd RHS", "kgPerM": 21.4, "lengths": [8, 9, 10, 12]}, {"name": "125 X 125 X 9.0 Ptd RHS", "kgPerM": 30.6, "lengths": [8, 9, 10, 12]}, {"name": "127 X 51 X 3.5 Ptd RHS", "kgPerM": 9.06, "lengths": [8]}, {"name": "150 X 50 X 3.0 Ptd RHS", "kgPerM": 8.96, "lengths": [8, 9, 10, 12]}, {"name": "150 X 50 X 4.0 Ptd RHS", "kgPerM": 11.6, "lengths": [8, 9, 10, 12]}, {"name": "150 X 50 X 5.0 Ptd RHS", "kgPerM": 14.2, "lengths": [8, 9, 10, 12]}, {"name": "150 X 50 X 6.0 Ptd RHS", "kgPerM": 16.98, "lengths": [8, 9, 10, 12]}, {"name": "150 X 100 X 4.0 Ptd RHS", "kgPerM": 14.8, "lengths": [8, 9, 10, 12]}, {"name": "150 X 100 X 5.0 Ptd RHS", "kgPerM": 18.2, "lengths": [8, 9, 10, 12]}, {"name": "150 X 100 X 6.0 Ptd RHS", "kgPerM": 21.4, "lengths": [8, 9, 10, 12]}, {"name": "150 X 100 X 9.0 Ptd RHS", "kgPerM": 37.7, "lengths": [8, 9, 10, 12]}, {"name": "150 X 150 X 5.0 Ptd RHS", "kgPerM": 22.1, "lengths": [8, 9, 10, 12]}, {"name": "150 X 150 X 6.0 Ptd RHS", "kgPerM": 26.2, "lengths": [8, 9, 10, 12]}, {"name": "150 X 150 X 9.0 Ptd RHS", "kgPerM": 37.7, "lengths": [8, 9, 10, 12]}, {"name": "152 X 76 X 5.0 Ptd RHS", "kgPerM": 16.44, "lengths": [8]}, {"name": "152 X 76 X 6.0 Ptd RHS", "kgPerM": 19.38, "lengths": [8]}, {"name": "200 X 100 X 4.0 Ptd RHS", "kgPerM": 17.9, "lengths": [8, 9, 10, 12]}, {"name": "200 X 100 X 5.0 Ptd RHS", "kgPerM": 22.1, "lengths": [8, 9, 10, 12]}, {"name": "200 X 100 X 6.0 Ptd RHS", "kgPerM": 26.2, "lengths": [8, 9, 10, 12]}, {"name": "200 X 100 X 9.0 Ptd RHS", "kgPerM": 37.7, "lengths": [8, 9, 10, 12]}, {"name": "200 X 200 X 5.0 Ptd RHS", "kgPerM": 29.9, "lengths": [8, 9, 10, 12]}, {"name": "200 X 200 X 6.0 Ptd RHS", "kgPerM": 35.6, "lengths": [8, 9, 10, 12]}, {"name": "200 X 200 X 9.0 Ptd RHS", "kgPerM": 51.8, "lengths": [8, 9, 10, 12]}, {"name": "250 X 150 X 5.0 Ptd RHS", "kgPerM": 29.9, "lengths": [8, 9, 10, 12]}, {"name": "250 X 150 X 6.0 Ptd RHS", "kgPerM": 35.6, "lengths": [8, 9, 10, 12]}, {"name": "250 X 150 X 9.0 Ptd RHS", "kgPerM": 51.8, "lengths": [8, 9, 10, 12]}, {"name": "250 X 250 X 6.0 Ptd RHS", "kgPerM": 45, "lengths": [8, 9, 10, 12]}, {"name": "250 X 250 X 9.0 Ptd RHS", "kgPerM": 65.9, "lengths": [8, 9, 10, 12]}], "RHS - Gal": [{"name": "20 X 20 X 1.6 Gal RHS", "kgPerM": 0.873, "lengths": [6.5]}, {"name": "25 X 25 X 1.6 Gal RHS", "kgPerM": 1.12, "lengths": [6.5]}, {"name": "25 X 25 X 2.0 Gal RHS", "kgPerM": 1.36, "lengths": [6.5]}, {"name": "25 X 25 X 2.5 Gal RHS", "kgPerM": 1.64, "lengths": [6.5]}, {"name": "25 X 25 X 3.0 Gal RHS", "kgPerM": 1.89, "lengths": [6.5]}, {"name": "30 X 30 X 1.6 Gal RHS", "kgPerM": 1.38, "lengths": [8]}, {"name": "30 X 30 X 2.0 Gal RHS", "kgPerM": 1.68, "lengths": [8]}, {"name": "30 X 30 X 2.5 Gal RHS", "kgPerM": 2.03, "lengths": [8]}, {"name": "30 X 30 X 3.0 Gal RHS", "kgPerM": 2.36, "lengths": [8]}, {"name": "35 X 35 X 1.6 Gal RHS", "kgPerM": 1.63, "lengths": [8]}, {"name": "35 X 35 X 2.0 Gal RHS", "kgPerM": 1.99, "lengths": [8]}, {"name": "35 X 35 X 2.5 Gal RHS", "kgPerM": 2.42, "lengths": [8]}, {"name": "35 X 35 X 3.0 Gal RHS", "kgPerM": 2.83, "lengths": [8]}, {"name": "40 X 40 X 1.6 Gal RHS", "kgPerM": 1.88, "lengths": [8]}, {"name": "40 X 40 X 2.0 Gal RHS", "kgPerM": 2.31, "lengths": [8]}, {"name": "40 X 40 X 2.5 Gal RHS", "kgPerM": 2.82, "lengths": [8]}, {"name": "40 X 40 X 3.0 Gal RHS", "kgPerM": 3.3, "lengths": [8]}, {"name": "40 X 40 X 4.0 Gal RHS", "kgPerM": 4.09, "lengths": [8]}, {"name": "50 X 20 X 1.6 Gal RHS", "kgPerM": 1.63, "lengths": [8]}, {"name": "50 X 25 X 1.6 Gal RHS", "kgPerM": 1.75, "lengths": [8]}, {"name": "50 X 25 X 2.0 Gal RHS", "kgPerM": 2.15, "lengths": [8]}, {"name": "50 X 25 X 2.5 Gal RHS", "kgPerM": 2.62, "lengths": [8]}, {"name": "50 X 25 X 3.0 Gal RHS", "kgPerM": 3.07, "lengths": [8]}, {"name": "50 X 50 X 1.6 Gal RHS", "kgPerM": 2.38, "lengths": [8]}, {"name": "50 X 50 X 2.0 Gal RHS", "kgPerM": 2.93, "lengths": [8]}, {"name": "50 X 50 X 2.5 Gal RHS", "kgPerM": 3.6, "lengths": [8]}, {"name": "50 X 50 X 3.0 Gal RHS", "kgPerM": 4.25, "lengths": [8]}, {"name": "50 X 50 X 4.0 Gal RHS", "kgPerM": 5.35, "lengths": [8]}, {"name": "65 X 35 X 2.0 Gal RHS", "kgPerM": 2.93, "lengths": [8]}, {"name": "65 X 35 X 2.5 Gal RHS", "kgPerM": 3.6, "lengths": [8]}, {"name": "65 X 35 X 3.0 Gal RHS", "kgPerM": 4.25, "lengths": [8]}, {"name": "65 X 65 X 2.0 Gal RHS", "kgPerM": 3.88, "lengths": [8]}, {"name": "65 X 65 X 2.5 Gal RHS", "kgPerM": 4.78, "lengths": [8]}, {"name": "65 X 65 X 3.0 Gal RHS", "kgPerM": 5.66, "lengths": [8]}, {"name": "65 X 65 X 4.0 Gal RHS", "kgPerM": 7.23, "lengths": [8]}, {"name": "65 X 65 X 5.0 Gal RHS", "kgPerM": 8.75, "lengths": [8]}, {"name": "75 X 25 X 1.6 Gal RHS", "kgPerM": 2.38, "lengths": [8]}, {"name": "75 X 25 X 2.0 Gal RHS", "kgPerM": 2.93, "lengths": [8]}, {"name": "75 X 25 X 2.5 Gal RHS", "kgPerM": 3.6, "lengths": [8]}, {"name": "75 X 50 X 2.0 Gal RHS", "kgPerM": 3.72, "lengths": [8]}, {"name": "75 X 50 X 2.5 Gal RHS", "kgPerM": 4.58, "lengths": [8]}, {"name": "75 X 50 X 3.0 Gal RHS", "kgPerM": 5.42, "lengths": [8]}, {"name": "75 X 50 X 4.0 Gal RHS", "kgPerM": 6.92, "lengths": [8]}, {"name": "75 X 75 X 2.5 Gal RHS", "kgPerM": 5.56, "lengths": [8]}, {"name": "75 X 75 X 3.0 Gal RHS", "kgPerM": 6.6, "lengths": [8]}, {"name": "75 X 75 X 3.5 Gal RHS", "kgPerM": 7.53, "lengths": [8, 9, 10, 12]}, {"name": "75 X 75 X 4.0 Gal RHS", "kgPerM": 8.49, "lengths": [8, 9, 10, 12]}, {"name": "75 X 75 X 5.0 Gal RHS", "kgPerM": 10.3, "lengths": [8]}, {"name": "75 X 75 X 6.0 Gal RHS", "kgPerM": 12, "lengths": [8]}, {"name": "89 X 89 X 3.5 Gal RHS", "kgPerM": 9.07, "lengths": [8]}, {"name": "90 X 90 X 2.0 Gal RHS", "kgPerM": 5.38, "lengths": [8]}, {"name": "100 X 50 X 2.0 Gal RHS", "kgPerM": 4.5, "lengths": [8]}, {"name": "100 X 50 X 2.5 Gal RHS", "kgPerM": 5.56, "lengths": [8]}, {"name": "100 X 50 X 3.0 Gal RHS", "kgPerM": 6.6, "lengths": [8]}, {"name": "100 X 50 X 3.5 Gal RHS", "kgPerM": 7.61, "lengths": [8]}, {"name": "100 X 50 X 4.0 Gal RHS", "kgPerM": 8.49, "lengths": [8]}, {"name": "100 X 50 X 5.0 Gal RHS", "kgPerM": 10.3, "lengths": [8]}, {"name": "100 X 100 X 3.0 Gal RHS", "kgPerM": 8.96, "lengths": [8, 9, 10, 12]}, {"name": "100 X 100 X 4.0 Gal RHS", "kgPerM": 11.6, "lengths": [8, 9, 10, 12]}, {"name": "100 X 100 X 5.0 Gal RHS", "kgPerM": 14.2, "lengths": [8, 9, 10, 12]}, {"name": "100 X 100 X 6.0 Gal RHS", "kgPerM": 16.7, "lengths": [8, 9, 10, 12]}, {"name": "125 X 75 X 3.0 Gal RHS", "kgPerM": 8.96, "lengths": [8, 9, 10, 12]}, {"name": "125 X 75 X 4.0 Gal RHS", "kgPerM": 11.6, "lengths": [8, 9, 10, 12]}, {"name": "125 X 75 X 5.0 Gal RHS", "kgPerM": 14.2, "lengths": [8, 9, 10, 12]}, {"name": "150 X 50 X 3.0 Gal RHS", "kgPerM": 8.96, "lengths": [8]}, {"name": "150 X 50 X 4.0 Gal RHS", "kgPerM": 11.6, "lengths": [8]}], "Pipe - Black": [{"name": "8nb Med Blk Pipe", "kgPerM": 0.641, "lengths": [6.5]}, {"name": "10nb Med Blk Pipe", "kgPerM": 0.839, "lengths": [6.5]}, {"name": "15nb Lgt Blk Pipe", "kgPerM": 0.952, "lengths": [6.5]}, {"name": "15nb Med Blk Pipe", "kgPerM": 1.21, "lengths": [6.5]}, {"name": "20nb Lgt Blk Pipe", "kgPerM": 1.4, "lengths": [6.5]}, {"name": "20nb Med Blk Pipe", "kgPerM": 1.56, "lengths": [6.5]}, {"name": "20nb Hvy Blk Pipe", "kgPerM": 1.87, "lengths": [6.5]}, {"name": "25nb Lgt Blk Pipe", "kgPerM": 1.99, "lengths": [6.5]}, {"name": "25nb Med Blk Pipe", "kgPerM": 2.41, "lengths": [6.5]}, {"name": "25nb Hvy Blk Pipe", "kgPerM": 2.94, "lengths": [6.5]}, {"name": "25nb Xhvy Blk Pipe", "kgPerM": 3.24, "lengths": [6.5]}, {"name": "32nb Lgt Blk Pipe", "kgPerM": 2.55, "lengths": [6.5]}, {"name": "32nb Med Blk Pipe", "kgPerM": 3.1, "lengths": [6.5]}, {"name": "32nb Hvy Blk Pipe", "kgPerM": 3.8, "lengths": [6.5]}, {"name": "32nb Xhvy Blk Pipe", "kgPerM": 4.53, "lengths": [6.5]}, {"name": "40nb Lgt Blk Pipe", "kgPerM": 3.25, "lengths": [6.5]}, {"name": "40nb Med Blk Pipe", "kgPerM": 3.57, "lengths": [6.5]}, {"name": "40nb Hvy Blk Pipe", "kgPerM": 4.38, "lengths": [6.5]}, {"name": "40nb Xhvy Blk Pipe", "kgPerM": 5.24, "lengths": [6.5]}, {"name": "50nb Lgt Blk Pipe", "kgPerM": 4.11, "lengths": [6.5]}, {"name": "50nb Med Blk Pipe", "kgPerM": 5.03, "lengths": [6.5]}, {"name": "50nb Hvy Blk Pipe", "kgPerM": 6.19, "lengths": [6.5]}, {"name": "50nb Xhvy Blk Pipe", "kgPerM": 7.31, "lengths": [6.5]}, {"name": "65nb Lgt Blk Pipe", "kgPerM": 5.75, "lengths": [6.5]}, {"name": "65nb Med Blk Pipe", "kgPerM": 6.43, "lengths": [6.5]}, {"name": "65nb Hvy Blk Pipe", "kgPerM": 7.93, "lengths": [6.5]}, {"name": "80nb Lgt Blk Pipe", "kgPerM": 6.76, "lengths": [6.5]}, {"name": "80nb Med Blk Pipe", "kgPerM": 8.37, "lengths": [6.5]}, {"name": "80nb Hvy Blk Pipe", "kgPerM": 10.3, "lengths": [6.5]}, {"name": "90nb Lgt Blk Pipe", "kgPerM": 7.77, "lengths": [6.5]}, {"name": "90nb Med Blk Pipe", "kgPerM": 9.63, "lengths": [6.5]}, {"name": "90nb Hvy Blk Pipe", "kgPerM": 11.9, "lengths": [6.5]}, {"name": "100nb Lgt Blk Pipe", "kgPerM": 9.83, "lengths": [6.5]}, {"name": "100nb Med Blk Pipe", "kgPerM": 12.2, "lengths": [6.5]}, {"name": "100nb Hvy Blk Pipe", "kgPerM": 14.5, "lengths": [6.5]}, {"name": "125nb Lgt Blk Pipe", "kgPerM": 11.8, "lengths": [6.5]}, {"name": "125nb Med Blk Pipe", "kgPerM": 16.6, "lengths": [6.5]}, {"name": "125nb Hvy Blk Pipe", "kgPerM": 17.9, "lengths": [6.5]}, {"name": "150nb Lgt Blk Pipe", "kgPerM": 13.9, "lengths": [6.5]}, {"name": "150nb Med Blk Pipe", "kgPerM": 19.7, "lengths": [6.5]}, {"name": "150nb Hvy Blk Pipe", "kgPerM": 21.3, "lengths": [6.5]}], "Pipe - Gal": [{"name": "8nb Med Gal Pipe", "kgPerM": 0.675, "lengths": [6.5]}, {"name": "10nb Med Gal Pipe", "kgPerM": 0.885, "lengths": [6.5]}, {"name": "15nb Lgt Gal Pipe", "kgPerM": 1.01, "lengths": [6.5]}, {"name": "15nb Med Gal Pipe", "kgPerM": 1.26, "lengths": [6.5]}, {"name": "20nb Xlgt Gal Pipe", "kgPerM": 1.3, "lengths": [6.5]}, {"name": "20nb Lgt Gal Pipe", "kgPerM": 1.47, "lengths": [6.5]}, {"name": "20nb Med Gal Pipe", "kgPerM": 1.63, "lengths": [6.5]}, {"name": "20nb Heavy Gal Pipe", "kgPerM": 1.94, "lengths": [6.5]}, {"name": "25nb Xlgt Gal Pipe", "kgPerM": 1.66, "lengths": [6.5]}, {"name": "25nb Lgt Gal Pipe", "kgPerM": 2.09, "lengths": [6.5]}, {"name": "25nb Med Gal Pipe", "kgPerM": 2.51, "lengths": [6.5]}, {"name": "25nb Hvy Gal Pipe", "kgPerM": 3.03, "lengths": [6.5]}, {"name": "32nb Xlgt Gal Pipe", "kgPerM": 2.12, "lengths": [6.5]}, {"name": "32nb Lgt Gal Pipe", "kgPerM": 2.67, "lengths": [6.5]}, {"name": "32nb Med Gal Pipe", "kgPerM": 3.22, "lengths": [6.5]}, {"name": "32nb Hvy Gal Pipe", "kgPerM": 3.92, "lengths": [6.5]}, {"name": "40nb Xlgt Gal Pipe", "kgPerM": 2.75, "lengths": [6.5]}, {"name": "40nb Lgt Gal Pipe", "kgPerM": 3.39, "lengths": [6.5]}, {"name": "40nb Med Gal Pipe", "kgPerM": 3.7, "lengths": [6.5]}, {"name": "40nb Hvy Gal Pipe", "kgPerM": 4.52, "lengths": [6.5]}, {"name": "50nb Xlgt Gal Pipe", "kgPerM": 3.47, "lengths": [6.5]}, {"name": "50nb Lgt Gal Pipe", "kgPerM": 4.28, "lengths": [6.5]}, {"name": "50nb Med Gal Pipe", "kgPerM": 5.21, "lengths": [6.5]}, {"name": "50nb Hvy Gal Pipe", "kgPerM": 6.36, "lengths": [6.5]}, {"name": "65nb Lgt Gal Pipe", "kgPerM": 5.98, "lengths": [6.5]}, {"name": "65nb Med Gal Pipe", "kgPerM": 6.65, "lengths": [6.5]}, {"name": "65nb Hvy Gal Pipe", "kgPerM": 8.15, "lengths": [6.5]}, {"name": "80nb Lgt Gal Pipe", "kgPerM": 7.02, "lengths": [6.5]}, {"name": "80nb Med Gal Pipe", "kgPerM": 8.62, "lengths": [6.5]}, {"name": "80nb Hvy Gal Pipe", "kgPerM": 10.6, "lengths": [6.5]}, {"name": "90nb Lgt Gal Pipe", "kgPerM": 8.02, "lengths": [6.5]}, {"name": "90nb Med Gal Pipe", "kgPerM": 9.95, "lengths": [6.5]}, {"name": "90nb Hvy Gal Pipe", "kgPerM": 12.2, "lengths": [6.5]}, {"name": "100nb Lgt Gal Pipe", "kgPerM": 10.1, "lengths": [6.5]}, {"name": "100nb Med Gal Pipe", "kgPerM": 12.5, "lengths": [6.5]}, {"name": "100nb Hvy Gal Pipe", "kgPerM": 14.8, "lengths": [6.5]}, {"name": "125nb Lgt Gal Pipe", "kgPerM": 12.1, "lengths": [6.5]}, {"name": "125nb Med Gal Pipe", "kgPerM": 17.1, "lengths": [6.5]}, {"name": "125nb Hvy Gal Pipe", "kgPerM": 18.3, "lengths": [6.5]}, {"name": "150nb Lgt Gal Pipe", "kgPerM": 14.4, "lengths": [6.5]}, {"name": "150nb Med Gal Pipe", "kgPerM": 20.3, "lengths": [6.5]}, {"name": "150nb Hvy Gal Pipe", "kgPerM": 21.8, "lengths": [6.5]}], "Flat - Duragal": [{"name": "50 X 4 Flat", "kgPerM": 1.49, "lengths": [6]}, {"name": "50 X 5 Flat", "kgPerM": 1.84, "lengths": [6]}, {"name": "65 X 4 Flat", "kgPerM": 1.94, "lengths": [6]}, {"name": "65 X 5 Flat", "kgPerM": 2.4, "lengths": [6]}, {"name": "75 X 4 Flat", "kgPerM": 2.24, "lengths": [6]}, {"name": "75 X 5 Flat", "kgPerM": 2.77, "lengths": [6]}, {"name": "100 X 4 Flat", "kgPerM": 2.98, "lengths": [6]}, {"name": "100 X 5 Flat", "kgPerM": 3.69, "lengths": [6]}, {"name": "100 X 6 Flat", "kgPerM": 4.71, "lengths": [6]}, {"name": "130 X 5 Flat", "kgPerM": 4.8, "lengths": [6]}, {"name": "150 X 5 Flat", "kgPerM": 5.53, "lengths": [6]}, {"name": "150 X 6 Flat", "kgPerM": 7.07, "lengths": [6]}, {"name": "200 X 5 Flat", "kgPerM": 7.38, "lengths": [6]}, {"name": "200 X 6 Flat", "kgPerM": 9.42, "lengths": [6]}], "Channel - Duragal": [{"name": "75 X 40 X 4 Channel", "kgPerM": 4.25, "lengths": [9]}, {"name": "100 X 50 X 4 Channel", "kgPerM": 5.59, "lengths": [9]}, {"name": "125 X 65 X 4 Channel", "kgPerM": 7.23, "lengths": [9]}, {"name": "150 X 75 X 5 Channel", "kgPerM": 10.5, "lengths": [12]}, {"name": "180 X 75 X 5 Channel", "kgPerM": 11.6, "lengths": [12]}, {"name": "200 X 75 X 5 Channel", "kgPerM": 12.4, "lengths": [12]}, {"name": "200 X 75 X 6 Channel", "kgPerM": 15.5, "lengths": [12]}, {"name": "230 X 75 X 6 Channel", "kgPerM": 16.9, "lengths": [12]}, {"name": "250 X 90 X 6 Channel", "kgPerM": 19.2, "lengths": [12]}, {"name": "300 X 90 X 6 Channel", "kgPerM": 21.6, "lengths": [12]}, {"name": "300 X 90 X 8 Channel", "kgPerM": 28.5, "lengths": [12]}], "Angle - Duragal": [{"name": "30 X 30 X 2.5 Angle", "kgPerM": 1.06, "lengths": [6]}, {"name": "40 X 40 X 2.5 Angle", "kgPerM": 1.43, "lengths": [6]}, {"name": "40 X 40 X 4 Angle", "kgPerM": 2.2, "lengths": [6]}, {"name": "45 X 45 X 2.5 Angle", "kgPerM": 1.62, "lengths": [6]}, {"name": "45 X 45 X 4 Angle", "kgPerM": 2.5, "lengths": [6]}, {"name": "50 X 50 X 2.5 Angle", "kgPerM": 1.81, "lengths": [6]}, {"name": "50 X 50 X 4 Angle", "kgPerM": 2.79, "lengths": [9]}, {"name": "50 X 50 X 5 Angle", "kgPerM": 3.42, "lengths": [9]}, {"name": "50 X 50 X 6 Angle", "kgPerM": 4.21, "lengths": [9]}, {"name": "65 X 65 X 4 Angle", "kgPerM": 3.69, "lengths": [9]}, {"name": "65 X 65 X 5 Angle", "kgPerM": 4.52, "lengths": [9]}, {"name": "65 X 65 X 6 Angle", "kgPerM": 5.62, "lengths": [9]}, {"name": "75 X 75 X 4 Angle", "kgPerM": 4.29, "lengths": [9]}, {"name": "75 X 75 X 5 Angle", "kgPerM": 5.26, "lengths": [9]}, {"name": "75 X 75 X 6 Angle", "kgPerM": 6.56, "lengths": [9]}, {"name": "75 X 75 X 8 Angle", "kgPerM": 8.59, "lengths": [9]}, {"name": "90 X 90 X 5 Angle", "kgPerM": 6.37, "lengths": [9]}, {"name": "90 X 90 X 8 Angle", "kgPerM": 10.5, "lengths": [9]}, {"name": "100 X 100 X 6 Angle", "kgPerM": 8.92, "lengths": [12]}, {"name": "100 X 100 X 8 Angle", "kgPerM": 11.7, "lengths": [12]}, {"name": "125 X 125 X 4 Angle", "kgPerM": 7.27, "lengths": [12]}, {"name": "125 X 125 X 5 Angle", "kgPerM": 8.95, "lengths": [12]}, {"name": "125 X 125 X 8 Angle", "kgPerM": 14.9, "lengths": [12]}, {"name": "150 X 150 X 5 Angle", "kgPerM": 10.8, "lengths": [12]}, {"name": "150 X 150 X 8 Angle", "kgPerM": 18, "lengths": [12]}], "ERW Tube - Black - Round": [{"name": "12.7 X 1.6 RND ERW", "kgPerM": 0.441, "lengths": [6.1]}, {"name": "16 X 1.6 RND ERW", "kgPerM": 0.577, "lengths": [6.1]}, {"name": "19 X 1.6 RND ERW", "kgPerM": 0.699, "lengths": [6.1]}, {"name": "22.2 X 1.6 RND ERW", "kgPerM": 0.813, "lengths": [6.1]}, {"name": "25.4 X 1.6 RND ERW", "kgPerM": 0.94, "lengths": [6.1]}, {"name": "31.8 X 1.6 RND ERW", "kgPerM": 1.169, "lengths": [6.1]}, {"name": "38 X 1.6 RND ERW", "kgPerM": 1.403, "lengths": [6.1]}, {"name": "41.3 X 1.6 RND ERW", "kgPerM": 1.566, "lengths": [6.1]}, {"name": "44.5 X 1.6 RND ERW", "kgPerM": 1.69, "lengths": [6.1]}, {"name": "47.6 X 1.6 RND ERW", "kgPerM": 1.815, "lengths": [6.1]}, {"name": "51 X 1.6 RND ERW", "kgPerM": 1.889, "lengths": [6.1]}], "ERW Tube - Black - Square": [{"name": "19 X 19 X 1.6 SQ ERW", "kgPerM": 0.9, "lengths": [6.25]}, {"name": "22.2 X 22.2 X 1.6 SQ ERW", "kgPerM": 0.999, "lengths": [6.1]}, {"name": "25.4 X 25.4 X 1.6 SQ ERW", "kgPerM": 1.2, "lengths": [6.1]}, {"name": "31.8 X 31.8 X 1.6 SQ ERW", "kgPerM": 1.48, "lengths": [6.1]}], "ERW Tube - Black - Rectangular": [{"name": "35 X 19 X 1.6 REC ERW", "kgPerM": 1.24, "lengths": [6.1]}, {"name": "38 X 25.4 X 1.6 REC ERW", "kgPerM": 1.48, "lengths": [6.1]}], "ERW Tube - Gal - Round": [{"name": "12.7 X 1.6 RND ERW", "kgPerM": 0.441, "lengths": [6.1]}, {"name": "16 X 1.6 RND ERW", "kgPerM": 0.577, "lengths": [6.1]}, {"name": "19 X 1.6 RND ERW", "kgPerM": 0.699, "lengths": [6.1]}, {"name": "22.2 X 1.6 RND ERW", "kgPerM": 0.813, "lengths": [6.1]}, {"name": "25.4 X 1.6 RND ERW", "kgPerM": 0.94, "lengths": [6.1]}, {"name": "31.8 X 1.6 RND ERW", "kgPerM": 1.169, "lengths": [6.1]}, {"name": "38 X 1.6 RND ERW", "kgPerM": 1.403, "lengths": [6.1]}, {"name": "41.3 X 1.6 RND ERW", "kgPerM": 1.566, "lengths": [6.1]}, {"name": "44.5 X 1.6 RND ERW", "kgPerM": 1.69, "lengths": [6.1]}, {"name": "47.6 X 1.6 RND ERW", "kgPerM": 1.815, "lengths": [6.1]}, {"name": "51 X 1.6 RND ERW", "kgPerM": 1.889, "lengths": [6.1]}], "ERW Tube - Gal - Square": [{"name": "19 X 19 X 1.6 SQ ERW", "kgPerM": 0.9, "lengths": [6.25]}, {"name": "22.2 X 22.2 X 1.6 SQ ERW", "kgPerM": 0.999, "lengths": [6.1]}, {"name": "25.4 X 25.4 X 1.6 SQ ERW", "kgPerM": 1.2, "lengths": [6.1]}, {"name": "31.8 X 31.8 X 1.6 SQ ERW", "kgPerM": 1.48, "lengths": [6.1]}], "ERW Tube - Gal - Rectangular": [{"name": "35 X 19 X 1.6 REC ERW", "kgPerM": 1.24, "lengths": [6.1]}, {"name": "38 X 25.4 X 1.6 REC ERW", "kgPerM": 1.48, "lengths": [6.1]}], "Lintels - Gal": [{"name": "85mm Flat Lintel", "kgPerM": 5.0, "lengths": [0.8, 0.9, 1.0, 1.1, 1.2]}, {"name": "100 x 100 Angle Lintel", "kgPerM": 9.5, "lengths": [0.9, 1.4, 1.5, 1.7, 1.8, 2.0, 2.1, 2.4, 2.7]}, {"name": "150 x 100 Angle Lintel", "kgPerM": 12.0, "lengths": [1.8, 2.1, 2.4, 2.7, 3.0, 3.3, 3.6, 4.0]}], "Parallel Flange Channels": [{"name": "380 PFC", "kgPerM": 55.2, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "300 PFC", "kgPerM": 40.1, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "250 PFC", "kgPerM": 35.5, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "230 PFC", "kgPerM": 25.1, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "200 PFC", "kgPerM": 22.9, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "180 PFC", "kgPerM": 20.9, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "150 PFC", "kgPerM": 17.7, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "125 PFC", "kgPerM": 11.9, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "100 PFC", "kgPerM": 8.31, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}, {"name": "75 PFC", "kgPerM": 5.9, "lengths": [9, 10.5, 12, 13.5, 15, 16.5, 18]}]};
+
+  /* ---------------- Optimization engine ---------------- */
+
+  function expandPieces(cuts) {
+    var pieces = [];
+    cuts.forEach(function (c) {
+      for (var i = 0; i < c.qty; i++) pieces.push(c.length);
+    });
+    return pieces;
+  }
+
+  function packOneBin(remaining, stockLen, kerf) {
+    var used = 0;
+    var chosen = [];
+    for (var i = 0; i < remaining.length; i++) {
+      var exactFitSum = used + remaining[i];
+      if (Math.abs(exactFitSum - stockLen) < 1e-6) {
+        used = exactFitSum;
+        chosen.push(i);
+        continue;
+      }
+      var footprintSum = used + remaining[i] + kerf;
+      if (footprintSum <= stockLen + 1e-9) {
+        used = footprintSum;
+        chosen.push(i);
+      }
+    }
+    return { chosen: chosen, used: used, waste: stockLen - used };
+  }
+
+  // Look-ahead packer: tries placing max, max-1, max-2 of the largest piece
+  // then greedily fills with smaller pieces. Picks whichever starting count
+  // produces the least waste. Catches cases where one fewer large piece creates
+  // room for a better mix of smaller pieces.
+  function packOneBinLookAhead(remaining, stockLen, kerf) {
+    if (remaining.length === 0) return { chosen: [], used: 0, waste: stockLen };
+    var largestLen = remaining[0];
+    var sameCount = 0;
+    while (sameCount < remaining.length && Math.abs(remaining[sameCount] - largestLen) < 1e-9) sameCount++;
+
+    // How many of the largest piece fit at most?
+    var maxFit = 0;
+    var u = 0;
+    for (var i = 0; i < sameCount; i++) {
+      var ex = u + largestLen;
+      if (Math.abs(ex - stockLen) < 1e-6) { maxFit = i + 1; break; }
+      var fp = u + largestLen + kerf;
+      if (fp <= stockLen + 1e-9) { u = fp; maxFit = i + 1; } else break;
+    }
+
+    var best = null;
+    for (var n = maxFit; n >= Math.max(0, maxFit - 2); n--) {
+      var used = 0;
+      var chosen = [];
+      var exactHit = false;
+      // Place n of the largest piece
+      for (var j = 0; j < n; j++) {
+        var exactN = used + largestLen;
+        if (Math.abs(exactN - stockLen) < 1e-6) {
+          used = exactN; chosen.push(j); exactHit = true; break;
+        }
+        used += largestLen + kerf;
+        chosen.push(j);
+      }
+      if (!exactHit) {
+        // Fill greedily with pieces SMALLER than largestLen only
+        // (skip indices n..sameCount-1 which are also largestLen — we chose not to place them)
+        for (var k = sameCount; k < remaining.length; k++) {
+          var pLen = remaining[k];
+          var exK = used + pLen;
+          if (Math.abs(exK - stockLen) < 1e-6) {
+            used = exK; chosen.push(k); break;
+          }
+          var fpK = used + pLen + kerf;
+          if (fpK <= stockLen + 1e-9) { used = fpK; chosen.push(k); }
+        }
+      }
+      var waste = stockLen - used;
+      if (chosen.length > 0 && (!best || waste < best.waste - 1e-9 ||
+          (Math.abs(waste - best.waste) < 1e-9 && chosen.length > best.chosen.length))) {
+        best = { chosen: chosen, used: used, waste: waste };
+      }
+    }
+    return best || { chosen: [], used: 0, waste: stockLen };
+  }
+
+  function runStrategy(pieces, stockOptions, kerf, order, rule, lookAhead) {
+    var packer = lookAhead ? packOneBinLookAhead : packOneBin;
+    var remaining = pieces.slice().sort(order === 'desc' ? function (a, b) { return b - a; } : function (a, b) { return a - b; });
+    var bars = [];
+    var guard = 0;
+    while (remaining.length > 0) {
+      guard++;
+      if (guard > 20000) throw new Error('guard');
+      var best = null;
+      for (var k = 0; k < stockOptions.length; k++) {
+        var opt = stockOptions[k];
+        var packed = packer(remaining, opt.length, kerf);
+        if (packed.chosen.length === 0) continue;
+        var cost = opt.cost;
+        var score = rule === 'maxcount' ? -packed.chosen.length : packed.waste;
+        if (!best || score < best.score - 1e-9 || (Math.abs(score - best.score) < 1e-9 && cost < best.cost)) {
+          best = { opt: opt, chosen: packed.chosen, used: packed.used, waste: packed.waste, cost: cost, score: score };
+        }
+      }
+      if (!best) {
+        throw { tooLong: Math.max.apply(null, remaining) };
+      }
+      bars.push({
+        stockLength: best.opt.length,
+        cost: best.cost,
+        pieces: best.chosen.map(function (i) { return remaining[i]; }),
+        waste: best.waste,
+      });
+      best.chosen.sort(function (a, b) { return b - a; }).forEach(function (i) { remaining.splice(i, 1); });
+    }
+    return bars;
+  }
+
+  function summarize(bars) {
+    return {
+      totalCost: bars.reduce(function (s, b) { return s + b.cost; }, 0),
+      totalLength: bars.reduce(function (s, b) { return s + b.stockLength; }, 0),
+      totalWaste: bars.reduce(function (s, b) { return s + b.waste; }, 0),
+      totalBars: bars.length,
+    };
+  }
+
+  function optimize(cuts, stockOptionsRaw, kerf) {
+    var allPricesGiven = stockOptionsRaw.every(function (o) { return typeof o.price === 'number' && o.price > 0; });
+    var stockOptions = stockOptionsRaw.map(function (o) {
+      return { length: o.length, cost: allPricesGiven ? o.price : o.length };
+    });
+    var pieces = expandPieces(cuts);
+    var maxStock = Math.max.apply(null, stockOptions.map(function (o) { return o.length; }));
+    var tooLong = pieces.filter(function (p) { return p > maxStock + 1e-9; });
+    if (tooLong.length > 0) {
+      return { error: 'TOO_LONG', maxStock: maxStock, offending: Math.max.apply(null, tooLong) };
+    }
+
+    var variants = [];
+    // 4 standard strategies + 2 look-ahead strategies (desc order x minwaste/maxcount)
+    ['desc', 'asc'].forEach(function (order) {
+      ['minwaste', 'maxcount'].forEach(function (rule) {
+        try {
+          var bars = runStrategy(pieces, stockOptions, kerf, order, rule, false);
+          var summary = summarize(bars);
+          variants.push({ bars: bars, totalCost: summary.totalCost, totalLength: summary.totalLength, totalWaste: summary.totalWaste, totalBars: summary.totalBars });
+        } catch (e) {}
+      });
+    });
+    // Look-ahead strategies
+    ['minwaste', 'maxcount'].forEach(function (rule) {
+      try {
+        var bars = runStrategy(pieces, stockOptions, kerf, 'desc', rule, true);
+        var summary = summarize(bars);
+        variants.push({ bars: bars, totalCost: summary.totalCost, totalLength: summary.totalLength, totalWaste: summary.totalWaste, totalBars: summary.totalBars });
+      } catch (e) {}
+    });
+
+    if (variants.length === 0) return { error: 'NO_SOLUTION' };
+
+    variants.sort(function (a, b) {
+      if (Math.abs(a.totalCost - b.totalCost) > 1e-6) return a.totalCost - b.totalCost;
+      if (a.totalBars !== b.totalBars) return a.totalBars - b.totalBars;
+      return a.totalWaste - b.totalWaste;
+    });
+
+    return { error: null, best: variants[0], allPricesGiven: allPricesGiven };
+  }
+
+  /* ---------------- Helpers ---------------- */
+
+  var PALETTE = ['#0d9488', '#ea580c', '#4f46e5', '#be123c', '#65a30d', '#7c3aed', '#0891b2', '#b45309'];
+
+  function getCategoryNames() {
+    return Object.keys(CATALOG).sort(function (a, b) { return a.localeCompare(b); });
+  }
+
+  function fmt(n, d) {
+    if (d === undefined) d = 2;
+    return Number(n).toFixed(d);
+  }
+  function fmtThousands(n, d) {
+    if (d === undefined) d = 1;
+    var parts = Number(n).toFixed(d).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return parts.join('.');
+  }
+
+  var uidCounter = 0;
+  function uid() { uidCounter++; return 'u' + uidCounter; }
+
+  function getItem(categoryKey, itemName) {
+    var list = CATALOG[categoryKey] || [];
+    for (var i = 0; i < list.length; i++) if (list[i].name === itemName) return list[i];
+    return list[0] || null;
+  }
+
+  function ensureItemIds() {
+    Object.keys(CATALOG).forEach(function (cat) {
+      CATALOG[cat].forEach(function (it) { if (!it._id) it._id = uid(); });
+    });
+  }
+  function findItemById(categoryKey, itemId) {
+    var list = CATALOG[categoryKey] || [];
+    for (var i = 0; i < list.length; i++) if (list[i]._id === itemId) return list[i];
+    return null;
+  }
+
+  var jobName = '';
+  var selectedCatalogCategory = null;
+  var itemFilterText = '';
+
+  /* ---------------- State ---------------- */
+
+  function newCutRow() { return { id: uid(), length: '', qty: '', label: '' }; }
+  function newStockRow() { return { id: uid(), length: '', price: '' }; }
+
+  function newCatalogSection(categoryKey, itemName, cuts) {
+    var it = getItem(categoryKey, itemName);
+    return {
+      id: uid(),
+      mode: 'catalog',
+      categoryKey: categoryKey,
+      itemName: it ? it.name : '',
+      enabledLengths: it ? it.lengths.slice() : [],
+      manualLabel: '',
+      manualStock: [newStockRow()],
+      manualKgPerM: '',
+      cuts: cuts || [newCutRow()],
+      pasteOpen: false,
+    };
+  }
+
+  var sections = [
+    newCatalogSection('Angle - Merchant', '50 X 50 X 5 Angle', [
+      { id: uid(), length: '1.8', qty: '6', label: '' },
+      { id: uid(), length: '1.2', qty: '4', label: '' },
+      { id: uid(), length: '0.65', qty: '3', label: '' },
+    ]),
+  ];
+  var kerfMm = '3';
+
+  /* ---------------- State mutation ---------------- */
+
+  function findSection(id) {
+    for (var i = 0; i < sections.length; i++) if (sections[i].id === id) return sections[i];
+    return null;
+  }
+
+  function addSection() {
+    var firstCat = getCategoryNames()[0];
+    var firstItem = CATALOG[firstCat][0];
+    sections.push(newCatalogSection(firstCat, firstItem.name));
+  }
+  function removeSection(id) {
+    sections = sections.filter(function (s) { return s.id !== id; });
+  }
+  function setSectionCategory(id, cat) {
+    var s = findSection(id);
+    if (!s) return;
+    s.categoryKey = cat;
+    var it = CATALOG[cat][0];
+    s.itemName = it.name;
+    s.enabledLengths = it.lengths.slice();
+  }
+  function setSectionItem(id, name) {
+    var s = findSection(id);
+    if (!s) return;
+    s.itemName = name;
+    var it = getItem(s.categoryKey, name);
+    s.enabledLengths = it ? it.lengths.slice() : [];
+  }
+  function toggleSectionLength(id, length) {
+    var s = findSection(id);
+    if (!s) return;
+    var idx = s.enabledLengths.indexOf(length);
+    if (idx === -1) s.enabledLengths.push(length);
+    else s.enabledLengths.splice(idx, 1);
+  }
+  function setSectionMode(id, mode) {
+    var s = findSection(id);
+    if (!s) return;
+    s.mode = mode;
+  }
+
+  /* ---------------- Computation ---------------- */
+
+  function computeSectionResult(section, kerf) {
+    var stockOptions, kgPerM;
+    if (section.mode === 'catalog') {
+      var it = getItem(section.categoryKey, section.itemName);
+      kgPerM = it ? it.kgPerM : null;
+      stockOptions = section.enabledLengths.map(function (l) { return { length: l, price: null }; });
+    } else {
+      kgPerM = section.manualKgPerM.trim() === '' ? null : parseFloat(section.manualKgPerM);
+      if (!isFinite(kgPerM)) kgPerM = null;
+      stockOptions = section.manualStock
+        .map(function (r) { return { length: parseFloat(r.length), price: r.price.trim() === '' ? null : parseFloat(r.price) }; })
+        .filter(function (r) { return isFinite(r.length) && r.length > 0; });
+    }
+    var cutsParsed = section.cuts
+      .map(function (c) { return { length: parseFloat(c.length), qty: parseInt(c.qty, 10) }; })
+      .filter(function (c) { return isFinite(c.length) && c.length > 0 && isFinite(c.qty) && c.qty > 0; });
+
+    if (stockOptions.length === 0 || cutsParsed.length === 0) return { empty: true, kgPerM: kgPerM };
+
+    var result = optimize(cutsParsed, stockOptions, kerf);
+    result.empty = false;
+    result.kgPerM = kgPerM;
+    return result;
+  }
+
+  function sectionLabel(section) {
+    if (section.mode === 'catalog') return section.itemName;
+    return section.manualLabel.trim() !== '' ? section.manualLabel.trim() : 'Custom material';
+  }
+
+  /* ---------------- Rendering: sections (left column inputs) ---------------- */
+
+  var sectionsEl = document.getElementById('sectionsContainer');
+  var resultsEl = document.getElementById('resultsPanel');
+  var kerfInputEl = document.getElementById('kerfInput');
+
+  function categoryOptionsHtml(selected) {
+    return getCategoryNames().map(function (c) {
+      return '<option value="' + c + '"' + (c === selected ? ' selected' : '') + '>' + c + '</option>';
+    }).join('');
+  }
+  function itemOptionsHtml(categoryKey, selected) {
+    return CATALOG[categoryKey].map(function (it) {
+      return '<option value="' + it.name + '"' + (it.name === selected ? ' selected' : '') + '>' + it.name + ' (' + fmt(it.kgPerM, 2) + ' kg/m)</option>';
+    }).join('');
+  }
+
+  function renderSections() {
+    sectionsEl.innerHTML = sections.map(function (s, idx) {
+      var head =
+        '<div class="material-card-head">' +
+          '<span class="material-card-eyebrow">Material ' + (idx + 1) + '</span>' +
+          (sections.length > 1 ? '<button class="remove-section-btn" type="button" data-remove-section="' + s.id + '">' + TRASH_ICON + '</button>' : '') +
+        '</div>';
+
+      var modeToggle =
+        '<div class="mode-toggle">' +
+          '<button type="button" data-mode-btn="catalog" data-section-id="' + s.id + '" class="' + (s.mode === 'catalog' ? 'active' : '') + '">From catalogue</button>' +
+          '<button type="button" data-mode-btn="manual" data-section-id="' + s.id + '" class="' + (s.mode === 'manual' ? 'active' : '') + '">Custom material</button>' +
+        '</div>';
+
+      var body;
+      if (s.mode === 'catalog') {
+        var it = getItem(s.categoryKey, s.itemName);
+        var lengthsHtml = (it ? it.lengths : []).map(function (l) {
+          var checked = s.enabledLengths.indexOf(l) !== -1;
+          return (
+            '<label class="length-pill ' + (checked ? 'checked' : '') + '">' +
+              '<input type="checkbox" style="display:none" data-length-toggle="' + l + '" data-section-id="' + s.id + '" ' + (checked ? 'checked' : '') + '>' +
+              fmt(l, 2) + ' m' +
+            '</label>'
+          );
+        }).join('');
+        body =
+          '<div class="select-row">' +
+            '<select data-role="category-select" data-section-id="' + s.id + '">' + categoryOptionsHtml(s.categoryKey) + '</select>' +
+          '</div>' +
+          '<div class="select-row">' +
+            '<select data-role="item-select" data-section-id="' + s.id + '">' + itemOptionsHtml(s.categoryKey, s.itemName) + '</select>' +
+          '</div>' +
+          '<div class="sub-block-label">Stock lengths to consider</div>' +
+          '<div class="length-pills">' + lengthsHtml + '</div>';
+      } else {
+        body =
+          '<div class="row">' +
+            '<input type="text" class="flex1" placeholder="Label (optional, e.g. leftover stock)" value="' + s.manualLabel + '" data-role="manual-label" data-section-id="' + s.id + '">' +
+          '</div>' +
+          '<div class="row">' +
+            '<input type="number" class="mono w-28" min="0" step="0.01" placeholder="kg/m (optional)" value="' + s.manualKgPerM + '" data-role="manual-kgperm" data-section-id="' + s.id + '">' +
+            '<span style="font-size:12px;color:var(--slate-400)">weight per metre, if known</span>' +
+          '</div>' +
+          '<div class="sub-block-label">Stock lengths available</div>' +
+          '<div data-role="manual-stock-rows" data-section-id="' + s.id + '">' +
+            s.manualStock.map(function (row) {
+              return (
+                '<div class="row">' +
+                  '<input type="number" class="mono flex1" min="0" step="0.05" placeholder="Length (m)" value="' + row.length + '" data-field="length" data-row-kind="manualStock" data-section-id="' + s.id + '" data-row-id="' + row.id + '">' +
+                  '<input type="number" class="mono w-28" min="0" step="0.5" placeholder="$ (optional)" value="' + row.price + '" data-field="price" data-row-kind="manualStock" data-section-id="' + s.id + '" data-row-id="' + row.id + '">' +
+                  '<button class="icon-btn" type="button" data-remove-row="manualStock" data-section-id="' + s.id + '" data-row-id="' + row.id + '">' + TRASH_ICON + '</button>' +
+                '</div>'
+              );
+            }).join('') +
+          '</div>' +
+          '<button class="add-btn" type="button" data-add-row="manualStock" data-section-id="' + s.id + '">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Add length' +
+          '</button>';
+      }
+
+  function parsePasteList(text) {
+    var results = [];
+    text.split('\n').forEach(function (line) {
+      line = line.trim();
+      if (!line) return;
+      // Strip common separators: tabs to commas, multiple spaces/commas to single
+      line = line.replace(/\t/g, ',').replace(/,+/g, ',').replace(/\s*,\s*/g, ',');
+      var parts = line.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      if (parts.length < 2) return;
+      // Last part = qty, second-to-last = length, everything before = label
+      var qtyStr = parts[parts.length - 1];
+      var lenStr = parts[parts.length - 2];
+      var label = parts.slice(0, parts.length - 2).join(' ').trim();
+      var qty = parseInt(qtyStr, 10);
+      var len = parseFloat(lenStr);
+      if (!isFinite(len) || len <= 0 || !isFinite(qty) || qty <= 0) return;
+      // Auto-detect mm: if value >= 100 assume millimetres
+      if (len >= 100) len = len / 1000;
+      if (len <= 0 || len > 100) return; // sanity cap at 100m
+      results.push({ id: uid(), length: String(+len.toFixed(4)), qty: String(qty), label: label });
+    });
+    return results;
+  }
+
+      var cutsHtml =
+        '<div class="sub-block-label">Cut length</div>' +
+        '<div style="display:flex; gap:8px; padding:0 34px 4px 0;">' +
+          '<span style="flex:1 1 140px; min-width:0; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--slate-400);">Label (optional)</span>' +
+          '<span style="flex:1 1 auto; min-width:0; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--slate-400);">Length (m)</span>' +
+          '<span style="flex:0 0 56px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--slate-400);">QTY</span>' +
+        '</div>' +
+        '<div data-role="cut-rows" data-section-id="' + s.id + '">' +
+          s.cuts.map(function (row) {
+            return (
+              '<div class="row">' +
+                '<input type="text" class="flex1" style="min-width:0;flex-basis:140px;" placeholder="e.g. top rail" value="' + (row.label || '') + '" data-field="label" data-row-kind="cut" data-section-id="' + s.id + '" data-row-id="' + row.id + '">' +
+                '<input type="number" class="mono flex1" style="min-width:0;" min="0" step="0.05" placeholder="Length (m)" value="' + row.length + '" data-field="length" data-row-kind="cut" data-section-id="' + s.id + '" data-row-id="' + row.id + '">' +
+                '<input type="number" class="mono w-20" min="0" step="1" placeholder="" value="' + row.qty + '" data-field="qty" data-row-kind="cut" data-section-id="' + s.id + '" data-row-id="' + row.id + '">' +
+                '<button class="icon-btn" type="button" data-remove-row="cut" data-section-id="' + s.id + '" data-row-id="' + row.id + '">' + TRASH_ICON + '</button>' +
+              '</div>'
+            );
+          }).join('') +
+        '</div>' +
+        '<div style="display:flex; align-items:center; gap:14px; margin-top:4px;">' +
+          '<button class="add-btn" type="button" data-add-row="cut" data-section-id="' + s.id + '">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Add cut' +
+          '</button>' +
+          '<span style="color:var(--slate-300);font-size:12px;">|</span>' +
+          '<button class="add-btn" type="button" data-toggle-paste="' + s.id + '" style="color:var(--slate-500);">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg> Paste list' +
+          '</button>' +
+        '</div>' +
+        (s.pasteOpen ?
+          '<div style="margin-top:12px; border:1px solid var(--slate-200); border-radius:6px; padding:14px; background:var(--slate-50);">' +
+            '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+              '<span style="font-size:12px; font-weight:600; color:var(--slate-700);">Paste your cut list</span>' +
+              '<button class="link-btn" type="button" data-toggle-paste="' + s.id + '">close</button>' +
+            '</div>' +
+            '<p style="font-size:12px; color:var(--slate-500); margin:0 0 8px; line-height:1.5;">One cut per line. Format: <code style="background:var(--slate-200);padding:1px 5px;border-radius:3px;font-size:11px;">label, length, qty</code> or just <code style="background:var(--slate-200);padding:1px 5px;border-radius:3px;font-size:11px;">length, qty</code>. Lengths in metres or millimetres — anything ≥ 100 is treated as mm.</p>' +
+            '<textarea rows="6" placeholder="Top rail, 1.2, 24\nMid brace, 900, 10\nPost, 2400, 8\n1.5, 4" data-paste-area="' + s.id + '" style="width:100%;font-family:monospace;font-size:12px;padding:8px;border:1px solid var(--slate-300);border-radius:4px;resize:vertical;box-sizing:border-box;background:#fff;color:var(--slate-800);"></textarea>' +
+            '<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">' +
+              '<button class="add-btn" type="button" data-paste-action="replace" data-section-id="' + s.id + '" style="color:var(--slate-600); font-size:12px;">Clear and replace</button>' +
+              '<button class="add-btn" type="button" data-paste-action="append" data-section-id="' + s.id + '" style="font-size:12px;">Add to list</button>' +
+            '</div>' +
+          '</div>'
+        : '');
+
+      return '<div class="material-card" data-section-card="' + s.id + '">' + head + modeToggle + body + cutsHtml + '</div>';
+    }).join('');
+  }
+
+  /* ---------------- Rendering: results (right column) ---------------- */
+
+  function renderBar(index, bar, colorMap) {
+    var total = bar.stockLength;
+    var showOffcut = bar.waste > 0.001;
+    var segs = bar.pieces.map(function (p, idx) {
+      var isLast = idx === bar.pieces.length - 1;
+      var border = (!isLast || showOffcut) ? 'border-right:2px solid #0f172a;' : '';
+      var pLen = typeof p === 'object' ? p.length : p;
+      var pLabel = typeof p === 'object' ? p.label : '';
+      var widthPct = (pLen / total * 100);
+      var color = colorMap.get(pLabel + '|' + pLen) || colorMap.get('|' + pLen) || '#888';
+      var tooltip = (pLabel ? pLabel + ' \u2014 ' : '') + fmt(pLen) + ' m';
+      var inner = pLabel
+        ? '<span style="font-size:9px;color:rgba(255,255,255,0.8);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">' + pLabel + '</span>' +
+          '<span style="font-size:10px;color:#fff;font-family:monospace;font-weight:600;line-height:1.3;white-space:nowrap;">' + fmt(pLen) + '</span>'
+        : '<span style="font-size:10px;color:#fff;font-family:monospace;font-weight:600;white-space:nowrap;">' + fmt(pLen) + '</span>';
+      return '<div class="piece-seg" style="width:' + widthPct + '%;background:' + color + ';' + border + ';flex-direction:column;gap:0;" title="' + tooltip + '">' + inner + '</div>';
+    }).join('');
+    var offcutHtml = showOffcut ? '<div class="offcut-seg" style="width:' + (bar.waste / total * 100) + '%"></div>' : '';
+    return (
+      '<div class="bar-block">' +
+        '<div class="bar-head"><span class="label mono">Bar ' + (index + 1) + ' <span class="sub">\u2014 ' + fmt(total) + ' m</span></span>' +
+        (showOffcut ? '<span class="sub mono">offcut ' + fmt(bar.waste) + ' m</span>' : '') + '</div>' +
+        '<div class="bar-strip" style="height:40px;">' + segs + offcutHtml + '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderSectionResult(section, result, idx) {
+    var title = '<h3 class="section-result-title">' + (idx + 1) + '. ' + sectionLabel(section) + '</h3>';
+
+    if (result.empty) {
+      return '<div class="section-result">' + title + '<div class="empty-state">Add stock length options and at least one cut to see this material\'s buy list.</div></div>';
+    }
+    if (result.error === 'TOO_LONG') {
+      return (
+        '<div class="section-result">' + title +
+        '<div class="error-box">' + ALERT_ICON +
+        '<div><p style="font-weight:600">A required cut is longer than anything available for this material.</p>' +
+        '<p>You need a piece of ' + fmt(result.offending) + ' m, but the longest stock length selected is ' + fmt(result.maxStock) + ' m.</p></div></div></div>'
+      );
+    }
+    if (result.error) {
+      return '<div class="section-result">' + title + '<div class="error-box">Couldn\'t find a valid cutting plan for this material with the current inputs.</div></div>';
+    }
+
+    var best = result.best;
+    var allPricesGiven = result.allPricesGiven;
+    var kgPerM = result.kgPerM;
+    var weight = kgPerM != null ? best.totalLength * kgPerM : null;
+    var wastePct = best.totalLength > 0 ? (best.totalWaste / best.totalLength * 100) : 0;
+
+    // Build label map: length -> label (from the section's cut rows)
+    var labelMap = {};
+    section.cuts.forEach(function (c) {
+      var len = parseFloat(c.length);
+      if (isFinite(len) && c.label && c.label.trim()) {
+        var key = +len.toFixed(6);
+        if (!labelMap[key]) labelMap[key] = c.label.trim();
+      }
+    });
+
+    // Annotate bar pieces with labels
+    best.bars.forEach(function (bar) {
+      bar.pieces = bar.pieces.map(function (p) {
+        if (typeof p === 'object') return p;
+        var key = +parseFloat(p).toFixed(6);
+        return { length: p, label: labelMap[key] || '' };
+      });
+    });
+
+    var groupMap = new Map();
+    best.bars.forEach(function (b) { groupMap.set(b.stockLength, (groupMap.get(b.stockLength) || 0) + 1); });
+    var grouped = Array.from(groupMap.entries()).sort(function (a, b) { return b[0] - a[0]; });
+
+    // Build colorMap keyed by "label|length" for unique piece types
+    var seenKeys = [];
+    best.bars.forEach(function (bar) {
+      bar.pieces.forEach(function (p) {
+        var pLen = typeof p === 'object' ? p.length : p;
+        var pLabel = typeof p === 'object' ? p.label : '';
+        var key = pLabel + '|' + pLen;
+        if (seenKeys.indexOf(key) === -1) seenKeys.push(key);
+      });
+    });
+    // Sort by length desc for consistent color assignment
+    seenKeys.sort(function (a, b) {
+      var la = parseFloat(a.split('|').pop()), lb = parseFloat(b.split('|').pop());
+      return lb - la;
+    });
+    var colorMap = new Map();
+    seenKeys.forEach(function (key, i) { colorMap.set(key, PALETTE[i % PALETTE.length]); });
+
+    var buyHtml = grouped.map(function (entry) {
+      var len = entry[0], count = entry[1];
+      return '<div class="buy-line"><span class="buy-count mono">' + count + '</span><span class="buy-label">\u00D7 ' + fmt(len) + ' m length' + (count > 1 ? 's' : '') + '</span></div>';
+    }).join('');
+
+    var statHtml =
+      '<div class="stat-grid">' +
+        '<div><div class="stat-label">Total lengths</div><div class="stat-value mono">' + best.totalBars + '</div></div>' +
+        '<div><div class="stat-label">Material bought</div><div class="stat-value mono">' + fmt(best.totalLength) + ' m</div></div>' +
+        '<div><div class="stat-label">Offcut / waste</div><div class="stat-value mono">' + fmt(best.totalWaste) + ' m <span class="stat-sub">(' + fmt(wastePct, 1) + '%)</span></div></div>' +
+        '<div><div class="stat-label">Weight</div><div class="stat-value mono">' + (weight != null ? fmtThousands(weight) + ' kg' : '\u2014') + '</div></div>' +
+        (allPricesGiven ? '<div><div class="stat-label">Est. cost</div><div class="stat-value mono">$' + fmt(best.totalCost) + '</div></div>' : '') +
+      '</div>';
+
+    var legendHtml = seenKeys.map(function (key) {
+      var parts = key.split('|');
+      var pLabel = parts.slice(0, parts.length - 1).join('|');
+      var pLen = parseFloat(parts[parts.length - 1]);
+      var color = colorMap.get(key);
+      var text = pLabel ? (pLabel + ' <span style="color:var(--slate-400);font-family:monospace;">' + fmt(pLen) + ' m</span>') : ('<span style="font-family:monospace;">' + fmt(pLen) + ' m</span>');
+      return '<div class="legend-item"><span class="swatch" style="background:' + color + '"></span>' + text + '</div>';
+    }).join('');
+
+    var barsHtml = best.bars.map(function (bar, i) { return renderBar(i, bar, colorMap); }).join('');
+
+    return (
+      '<div class="section-result">' + title +
+        '<div class="results-stack">' +
+          buyHtml + statHtml +
+          '<div class="legend">' + legendHtml + '</div>' +
+          barsHtml +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function updateResults() {
+    var kerf = (parseFloat(kerfMm) || 0) / 1000;
+    var perSection = sections.map(function (s) { return { section: s, result: computeSectionResult(s, kerf) }; });
+
+    var validCount = 0, totalLengths = 0, totalWeight = 0, weightKnownCount = 0, weightUnknownCount = 0;
+    perSection.forEach(function (ps) {
+      if (!ps.result.empty && !ps.result.error) {
+        validCount++;
+        totalLengths += ps.result.best.totalBars;
+        if (ps.result.kgPerM != null) {
+          totalWeight += ps.result.best.totalLength * ps.result.kgPerM;
+          weightKnownCount++;
+        } else {
+          weightUnknownCount++;
+        }
+      }
+    });
+
+    var summaryHtml = '';
+    if (validCount > 0) {
+      summaryHtml =
+        '<div class="job-summary">' +
+          '<div class="job-summary-title">Job summary</div>' +
+          '<div class="job-summary-grid">' +
+            '<div><div class="job-stat-label">Materials</div><div class="job-stat-value">' + validCount + '</div></div>' +
+            '<div><div class="job-stat-label">Total lengths to buy</div><div class="job-stat-value">' + totalLengths + '</div></div>' +
+            '<div><div class="job-stat-label">Total weight</div><div class="job-stat-value">' + (weightKnownCount > 0 ? fmtThousands(totalWeight) + ' kg' : '\u2014') +
+              (totalWeight >= 1000 ? '<div class="job-stat-sub">(' + fmt(totalWeight / 1000, 2) + ' t)</div>' : '') +
+              (weightUnknownCount > 0 ? '<div class="job-stat-sub">' + weightUnknownCount + ' material' + (weightUnknownCount > 1 ? 's' : '') + ' excluded - no weight entered</div>' : '') +
+            '</div></div>' +
+          '</div>' +
+        '</div>';
+    }
+
+    var sectionsHtml = perSection.map(function (ps, idx) { return renderSectionResult(ps.section, ps.result, idx); }).join('');
+
+    resultsEl.innerHTML = summaryHtml + sectionsHtml;
+  }
+
+  /* ---------------- Event wiring ---------------- */
+
+  document.getElementById('addSectionBtn').addEventListener('click', function () {
+    addSection();
+    renderSections();
+    updateResults();
+  });
+
+  sectionsEl.addEventListener('click', function (e) {
+    var togglePasteBtn = e.target.closest('[data-toggle-paste]');
+    if (togglePasteBtn) {
+      var s3 = findSection(togglePasteBtn.dataset.togglePaste);
+      if (s3) { s3.pasteOpen = !s3.pasteOpen; renderSections(); }
+      return;
+    }
+    var pasteActionBtn = e.target.closest('[data-paste-action]');
+    if (pasteActionBtn) {
+      var s4 = findSection(pasteActionBtn.dataset.sectionId);
+      if (!s4) return;
+      var area = sectionsEl.querySelector('[data-paste-area="' + s4.id + '"]');
+      if (!area) return;
+      var parsed = parsePasteList(area.value);
+      if (parsed.length === 0) return;
+      if (pasteActionBtn.dataset.pasteAction === 'replace') s4.cuts = parsed;
+      else s4.cuts = s4.cuts.concat(parsed);
+      s4.pasteOpen = false;
+      renderSections();
+      updateResults();
+      return;
+    }
+    var removeSecBtn = e.target.closest('[data-remove-section]');
+    if (removeSecBtn) {
+      removeSection(removeSecBtn.dataset.removeSection);
+      renderSections();
+      updateResults();
+      return;
+    }
+    var modeBtn = e.target.closest('[data-mode-btn]');
+    if (modeBtn) {
+      setSectionMode(modeBtn.dataset.sectionId, modeBtn.dataset.modeBtn);
+      renderSections();
+      updateResults();
+      return;
+    }
+    var addRowBtn = e.target.closest('[data-add-row]');
+    if (addRowBtn) {
+      var s = findSection(addRowBtn.dataset.sectionId);
+      if (s) {
+        if (addRowBtn.dataset.addRow === 'manualStock') s.manualStock.push(newStockRow());
+        else if (addRowBtn.dataset.addRow === 'cut') s.cuts.push(newCutRow());
+        renderSections();
+        updateResults();
+      }
+      return;
+    }
+    var removeRowBtn = e.target.closest('[data-remove-row]');
+    if (removeRowBtn) {
+      var s2 = findSection(removeRowBtn.dataset.sectionId);
+      if (s2) {
+        var rowId = removeRowBtn.dataset.rowId;
+        if (removeRowBtn.dataset.removeRow === 'manualStock') s2.manualStock = s2.manualStock.filter(function (r) { return r.id !== rowId; });
+        else if (removeRowBtn.dataset.removeRow === 'cut') s2.cuts = s2.cuts.filter(function (r) { return r.id !== rowId; });
+        renderSections();
+        updateResults();
+      }
+      return;
+    }
+  });
+
+  sectionsEl.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset.role === 'category-select') {
+      setSectionCategory(t.dataset.sectionId, t.value);
+      renderSections();
+      updateResults();
+      return;
+    }
+    if (t.dataset.role === 'item-select') {
+      setSectionItem(t.dataset.sectionId, t.value);
+      renderSections();
+      updateResults();
+      return;
+    }
+    if (t.dataset.lengthToggle !== undefined) {
+      toggleSectionLength(t.dataset.sectionId, parseFloat(t.dataset.lengthToggle));
+      var pillLabel = t.closest('.length-pill');
+      if (pillLabel) pillLabel.classList.toggle('checked', t.checked);
+      updateResults();
+      return;
+    }
+  });
+
+  sectionsEl.addEventListener('input', function (e) {
+    var t = e.target;
+    var s = t.dataset.sectionId ? findSection(t.dataset.sectionId) : null;
+    if (!s) return;
+
+    if (t.dataset.role === 'manual-label') { s.manualLabel = t.value; updateResults(); return; }
+    if (t.dataset.role === 'manual-kgperm') { s.manualKgPerM = t.value; updateResults(); return; }
+
+    if (t.dataset.rowKind === 'manualStock') {
+      var row = s.manualStock.find(function (r) { return r.id === t.dataset.rowId; });
+      if (row) { row[t.dataset.field] = t.value; updateResults(); }
+      return;
+    }
+    if (t.dataset.rowKind === 'cut') {
+      var crow = s.cuts.find(function (r) { return r.id === t.dataset.rowId; });
+      if (crow) { crow[t.dataset.field] = t.value; updateResults(); }
+      return;
+    }
+  });
+
+  kerfInputEl.addEventListener('input', function (e) {
+    kerfMm = e.target.value;
+    updateResults();
+  });
+
+  /* ---------------- Job name ---------------- */
+
+  var jobNameInputEl = document.getElementById('jobNameInput');
+  jobNameInputEl.addEventListener('input', function (e) {
+    jobName = e.target.value;
+    document.title = jobName.trim() !== '' ? (jobName.trim() + ' \u2014 Cutting List Optimiser') : 'Cutting List Optimiser';
+  });
+
+  /* ---------------- Tabs ---------------- */
+
+  var calculatorViewEl = document.getElementById('calculatorView');
+  var catalogViewEl = document.getElementById('catalogView');
+  var tabCalculatorBtn = document.getElementById('tabCalculatorBtn');
+  var tabCatalogBtn = document.getElementById('tabCatalogBtn');
+
+  function showTab(tab) {
+    tabCalculatorBtn.classList.toggle('active', tab === 'calculator');
+    tabCatalogBtn.classList.toggle('active', tab === 'catalog');
+    calculatorViewEl.style.display = tab === 'calculator' ? '' : 'none';
+    catalogViewEl.style.display = tab === 'catalog' ? '' : 'none';
+  }
+  tabCalculatorBtn.addEventListener('click', function () { showTab('calculator'); });
+  tabCatalogBtn.addEventListener('click', function () { showTab('catalog'); });
+
+  /* ---------------- Catalogue editor ---------------- */
+
+  var categoryListEl = document.getElementById('categoryListEl');
+  var catalogItemsPanelEl = document.getElementById('catalogItemsPanel');
+
+  function refreshCalculatorAfterCatalogChange() {
+    sections.forEach(function (s) {
+      if (s.mode !== 'catalog') return;
+      if (!CATALOG[s.categoryKey]) {
+        var cats = getCategoryNames();
+        s.categoryKey = cats[0] || '';
+      }
+      var list = CATALOG[s.categoryKey] || [];
+      var existing = list.filter(function (it) { return it.name === s.itemName; })[0];
+      if (!existing) {
+        existing = list[0] || null;
+        s.itemName = existing ? existing.name : '';
+        s.enabledLengths = existing ? existing.lengths.slice() : [];
+      } else {
+        s.enabledLengths = s.enabledLengths.filter(function (l) { return existing.lengths.indexOf(l) !== -1; });
+        if (s.enabledLengths.length === 0) s.enabledLengths = existing.lengths.slice();
+      }
+    });
+    renderSections();
+    updateResults();
+  }
+
+  function renderCategoryList() {
+    var cats = getCategoryNames();
+    if (!selectedCatalogCategory || cats.indexOf(selectedCatalogCategory) === -1) {
+      selectedCatalogCategory = cats[0] || null;
+    }
+    categoryListEl.innerHTML = cats.map(function (c) {
+      var active = c === selectedCatalogCategory;
+      return (
+        '<button type="button" class="cat-list-item ' + (active ? 'active' : '') + '" data-select-cat="' + c + '">' +
+          '<span>' + c + '</span><span class="count">' + CATALOG[c].length + '</span>' +
+        '</button>'
+      );
+    }).join('');
+  }
+
+  function renderCatalogItemsTable() {
+    var tableEl = document.getElementById('catalogItemsTable');
+    if (!tableEl || !selectedCatalogCategory) return;
+    var items = CATALOG[selectedCatalogCategory] || [];
+    var filterLower = itemFilterText.trim().toLowerCase();
+    var filtered = filterLower ? items.filter(function (it) { return it.name.toLowerCase().indexOf(filterLower) !== -1; }) : items;
+    tableEl.innerHTML = filtered.map(function (it) {
+      return (
+        '<div class="row item-row">' +
+          '<input type="text" class="col-name" value="' + it.name + '" data-item-field="name" data-item-id="' + it._id + '">' +
+          '<input type="number" class="mono col-kg" step="0.001" min="0" value="' + it.kgPerM + '" data-item-field="kgPerM" data-item-id="' + it._id + '">' +
+          '<input type="text" class="mono col-len" value="' + it.lengths.join(', ') + '" data-item-field="lengths" data-item-id="' + it._id + '">' +
+          '<button class="icon-btn col-btn" type="button" data-remove-item="' + it._id + '">' + TRASH_ICON + '</button>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function renderCatalogItemsPanel() {
+    if (!selectedCatalogCategory) {
+      catalogItemsPanelEl.innerHTML = '<div class="empty-state">No categories yet. Add one to get started.</div>';
+      return;
+    }
+    var cat = selectedCatalogCategory;
+    catalogItemsPanelEl.innerHTML =
+      '<div class="catalog-items-head">' +
+        '<input type="text" class="cat-rename" data-role="cat-rename" value="' + cat + '">' +
+        '<button class="small-btn danger" type="button" data-delete-cat="' + cat + '">Delete category</button>' +
+      '</div>' +
+      '<div class="catalog-meta-row">' + CATALOG[cat].length + ' items</div>' +
+      '<div class="item-filter-row"><input type="text" id="itemFilterInput" placeholder="Filter items in this category\u2026" value="' + itemFilterText + '"></div>' +
+      '<div class="item-table-head"><span class="col-name">Name</span><span class="col-kg">kg/m</span><span class="col-len">Lengths (m, comma separated)</span><span class="col-btn"></span></div>' +
+      '<div class="catalog-items-scroll"><div id="catalogItemsTable"></div></div>' +
+      '<button class="add-btn" type="button" id="addItemBtn" style="margin-top:10px;">' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Add item' +
+      '</button>';
+    renderCatalogItemsTable();
+    document.getElementById('itemFilterInput').addEventListener('input', function (e) {
+      itemFilterText = e.target.value;
+      renderCatalogItemsTable();
+    });
+    document.getElementById('addItemBtn').addEventListener('click', function () {
+      CATALOG[selectedCatalogCategory].push({ _id: uid(), name: 'New item', kgPerM: 0, lengths: [6] });
+      renderCategoryList();
+      renderCatalogItemsPanel();
+      refreshCalculatorAfterCatalogChange();
+    });
+  }
+
+  categoryListEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-select-cat]');
+    if (!btn) return;
+    selectedCatalogCategory = btn.dataset.selectCat;
+    itemFilterText = '';
+    renderCategoryList();
+    renderCatalogItemsPanel();
+  });
+
+  document.getElementById('addCategoryBtn').addEventListener('click', function () {
+    var name = prompt('New category name:');
+    if (name === null) return;
+    name = name.trim();
+    if (!name) return;
+    if (CATALOG[name]) { alert('A category called "' + name + '" already exists.'); return; }
+    CATALOG[name] = [];
+    selectedCatalogCategory = name;
+    itemFilterText = '';
+    renderCategoryList();
+    renderCatalogItemsPanel();
+    refreshCalculatorAfterCatalogChange();
+  });
+
+  catalogItemsPanelEl.addEventListener('click', function (e) {
+    var delBtn = e.target.closest('[data-delete-cat]');
+    if (delBtn) {
+      var cat = delBtn.dataset.deleteCat;
+      if (confirm('Delete category "' + cat + '" and all ' + CATALOG[cat].length + ' items in it? This can\'t be undone.')) {
+        delete CATALOG[cat];
+        selectedCatalogCategory = null;
+        renderCategoryList();
+        renderCatalogItemsPanel();
+        refreshCalculatorAfterCatalogChange();
+      }
+      return;
+    }
+    var rmItemBtn = e.target.closest('[data-remove-item]');
+    if (rmItemBtn) {
+      var id = rmItemBtn.dataset.removeItem;
+      CATALOG[selectedCatalogCategory] = CATALOG[selectedCatalogCategory].filter(function (it) { return it._id !== id; });
+      renderCategoryList();
+      renderCatalogItemsTable();
+      refreshCalculatorAfterCatalogChange();
+      return;
+    }
+  });
+
+  catalogItemsPanelEl.addEventListener('change', function (e) {
+    if (e.target.dataset.role !== 'cat-rename') return;
+    var oldName = selectedCatalogCategory;
+    var newName = e.target.value.trim();
+    if (!newName || newName === oldName) { e.target.value = oldName; return; }
+    if (CATALOG[newName]) { alert('A category called "' + newName + '" already exists.'); e.target.value = oldName; return; }
+    CATALOG[newName] = CATALOG[oldName];
+    delete CATALOG[oldName];
+    selectedCatalogCategory = newName;
+    renderCategoryList();
+    renderCatalogItemsPanel();
+    refreshCalculatorAfterCatalogChange();
+  });
+
+  catalogItemsPanelEl.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t.dataset.itemField) return;
+    var it = findItemById(selectedCatalogCategory, t.dataset.itemId);
+    if (!it) return;
+    if (t.dataset.itemField === 'name') it.name = t.value;
+    else if (t.dataset.itemField === 'kgPerM') it.kgPerM = parseFloat(t.value) || 0;
+    else if (t.dataset.itemField === 'lengths') {
+      it.lengths = t.value.split(',').map(function (x) { return parseFloat(x.trim()); }).filter(function (x) { return isFinite(x) && x > 0; });
+    }
+    refreshCalculatorAfterCatalogChange();
+  });
+
+  document.getElementById('exportCatalogBtn').addEventListener('click', function () {
+    var exportObj = {};
+    Object.keys(CATALOG).forEach(function (cat) {
+      exportObj[cat] = CATALOG[cat].map(function (it) { return { name: it.name, kgPerM: it.kgPerM, lengths: it.lengths }; });
+    });
+    var blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'steel-catalogue.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('importCatalogInput').addEventListener('change', function (e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(reader.result);
+        if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new Error('file is not a catalogue object');
+        var keys = Object.keys(data);
+        keys.forEach(function (k) {
+          if (!Array.isArray(data[k])) throw new Error('category "' + k + '" is not a list of items');
+        });
+        Object.keys(CATALOG).forEach(function (k) { delete CATALOG[k]; });
+        keys.forEach(function (k) { CATALOG[k] = data[k]; });
+        ensureItemIds();
+        selectedCatalogCategory = null;
+        itemFilterText = '';
+        renderCategoryList();
+        renderCatalogItemsPanel();
+        refreshCalculatorAfterCatalogChange();
+        alert('Catalogue imported: ' + keys.length + ' categories.');
+      } catch (err) {
+        alert('Could not read that file as a catalogue export. ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  /* ---------------- Initial render ---------------- */
+
+  ensureItemIds();
+  selectedCatalogCategory = getCategoryNames()[0] || null;
+  renderSections();
+  updateResults();
+  renderCategoryList();
+  renderCatalogItemsPanel();
+})();
+</script>
+</body>
+</html>
